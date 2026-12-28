@@ -12,6 +12,7 @@
 ## Category-frFR: Barres d'action
 ## Category-esES: Barras de acción
 ## Category-esMX: Barras de acción
+## X-Curse-Project-ID: 1913222
 ## X-Localizations: enUS, deDE, frFR, esES, esMX
 ## IconTexture: Interface\AddOns\MacroStack\Libs\ForeverKit\media\badge_MS
 ## SavedVariables: MacroStackDB
