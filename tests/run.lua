@@ -1,0 +1,372 @@
+-- MacroStack test suite. Run from the repository root:  lua5.1 tests/run.lua
+-- Exits non-zero when any test fails.
+
+package.path = "./tests/?.lua;" .. package.path
+local Mock = require("mock")
+
+local passed, failed = 0, 0
+
+local function test(name, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		passed = passed + 1
+	else
+		failed = failed + 1
+		print("FAIL " .. name .. "\n     " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what)
+	if actual ~= expected then
+		error(("%s: expected %s, got %s"):format(what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- The character macro with this name in the mock, or nil.
+local function Macro(state, name)
+	for _, m in ipairs(state.macros) do
+		if m.name == name then
+			return m
+		end
+	end
+end
+
+local EARTH = "#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Earth Shock"
+
+-- ---------------------------------------------------------------- chains
+
+test("Build: the enemy chain writes the three-step macro", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local chains = ns.Chains.Defaults()
+	local body, length = ns.Chains.Build({ spell = "Earth Shock", chain = chains.enemy })
+	eq(body, EARTH)
+	eq(length, #EARTH)
+end)
+
+test("Build: friend chain, rank, stop, attack, self key", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local chains = ns.Chains.Defaults()
+	eq(ns.Chains.Build({ spell = "Healing Wave", rank = "Rank 1", chain = chains.friend, selfMod = "alt" }),
+		"#showtooltip\n/cast [mod:alt,@player][@mouseover,help,nodead][help,nodead][@targettarget,help,nodead]"
+			.. "[@player] Healing Wave(Rank 1)")
+	eq(ns.Chains.Build({ spell = "Earth Shock", chain = chains.enemy, stop = true, attack = true, selfMod = "alt" }),
+		"#showtooltip\n/stopcasting\n/startattack [harm,nodead]\n"
+			.. "/cast [@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Earth Shock")
+	eq(ns.Chains.Build({ spell = "Purge", chain = chains.hover, noTip = true }),
+		"/cast [@mouseover,exists,nodead][] Purge")
+	eq(ns.Chains.Clause("harm", "player"), nil, "no self on an enemy chain")
+end)
+
+test("Build: a friend and an enemy spell on one button", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local chains = ns.Chains.Defaults()
+	local want = "#showtooltip\n/cast [@mouseover,help,nodead][help,nodead][@targettarget,help,nodead] Cure Poison; "
+		.. "[@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Purge; [@player] Cure Poison"
+	eq(ns.Chains.Build({ spell = "Purge", chain = chains.enemy,
+		pair = { spell = "Cure Poison", chain = chains.friend } }), want, "from the enemy spell")
+	eq(ns.Chains.Build({ spell = "Cure Poison", chain = chains.friend,
+		pair = { spell = "Purge", chain = chains.enemy } }), want, "from the friendly spell")
+end)
+
+test("Parse: reads a hand-written macro back", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	local p = ns.Chains.Parse("#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Earth Shock")
+	eq(p.spell, "Earth Shock")
+	eq(p.kind, "harm")
+	eq(table.concat(p.steps, ","), "mouseover,target,targettarget")
+	eq(p.noTip, nil)
+	p = ns.Chains.Parse("/stopcasting\n/cast [target=mouseover, help, nodead] [@player] Healing Wave(Rank 2)")
+	eq(p.spell, "Healing Wave")
+	eq(p.rank, "Rank 2")
+	eq(p.kind, "help")
+	eq(table.concat(p.steps, ","), "mouseover,player")
+	eq(p.stop, true)
+	eq(p.noTip, true)
+	eq(ns.Chains.Parse("/cast Earth Shock"), nil, "no conditions")
+	eq(ns.Chains.Parse("/cast [mod:shift] A; B"), nil, "two spells")
+	eq(ns.Chains.Parse("/cast [@mouseover,harm][combat] Earth Shock"), nil, "a condition a chain cannot say")
+	eq(ns.Chains.Parse("/cast [@mouseover,harm][@mouseover,help] X"), nil, "mixed kinds")
+	eq(ns.Chains.Parse("/say hi\n/cast [harm] X"), nil, "other lines")
+	eq(ns.Chains.Parse("/cast [@player,harm] X"), nil, "harm on yourself")
+end)
+
+test("Cut keeps letters whole", function()
+	local ns = Mock.Login(Mock.DefaultState())
+	eq(ns.Chains.Cut("Lightning Bolt", 16), "Lightning Bolt")
+	eq(ns.Chains.Cut("Greater Healing Wave", 16), "Greater Healing")
+	eq(ns.Chains.Cut("Schattenblitzüüü", 14), "Schattenblitz")
+	eq(ns.Chains.Cut("Schattenblitzüüü", 15), "Schattenblitzü")
+end)
+
+-- ---------------------------------------------------------------- apply and undo
+
+test("Apply: spells become macros in the same slots", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	local result = ns.Stack.Apply()
+	eq(result.made, 3, "Earth Shock, Lightning Bolt, Healing Wave")
+	eq(Macro(state, "Earth Shock").body, EARTH)
+	eq(state.slots[1][1], "macro")
+	eq(state.slots[1][2], "Earth Shock")
+	eq(state.slots[13][2], "Earth Shock", "both slots of the spell")
+	eq(state.slots[3][2], "Healing Wave")
+	eq(state.slots[4][1], "spell", "a spell with no target is left alone")
+	eq(state.cursor, nil, "nothing left on the cursor")
+	eq(ns.Stack.Apply().made, 0, "a second Apply makes nothing new")
+	eq(#state.macros, 3)
+end)
+
+test("Undo: every spell back, every macro gone", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	ns.Stack.Apply()
+	local result = ns.Stack.Undo()
+	eq(result.restored, 3)
+	eq(#state.macros, 0)
+	eq(state.slots[1][1], "spell")
+	eq(state.slots[1][2], 8046)
+	eq(state.slots[13][2], 8046)
+	eq(state.slots[3][2], 331)
+	eq(next(ns.char.made), nil)
+end)
+
+test("Apply never touches the player's own macros", function()
+	local state = Mock.DefaultState()
+	state.macros[1] = { name = "Earth Shock", body = "/cast Earth Shock\n/say mine" }
+	local ns = Mock.Login(state)
+	ns.Stack.Apply()
+	eq(state.macros[1].body, "/cast Earth Shock\n/say mine")
+	eq(Macro(state, "Earth Shock 2").body, EARTH, "ours got another name")
+	ns.Stack.Undo()
+	eq(#state.macros, 1)
+	eq(state.macros[1].name, "Earth Shock")
+end)
+
+test("a macro changed by hand is left as it is, on relink and on undo", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	ns.Stack.Apply()
+	Macro(state, "Earth Shock").body = "/cast Earth Shock\n/say edited"
+	ns.db.chains.enemy.steps = { "mouseover", "target" }
+	ns.Stack.Relink()
+	eq(Macro(state, "Earth Shock").body, "/cast Earth Shock\n/say edited")
+	eq(Macro(state, "Lightning Bolt").body, "#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Lightning Bolt",
+		"the others follow the chain")
+	ns.Stack.Undo()
+	eq(Macro(state, "Earth Shock") ~= nil, true, "the edited macro stays")
+	eq(state.slots[1][1], "macro", "and stays on the bar")
+	eq(Macro(state, "Lightning Bolt"), nil)
+end)
+
+test("linked: changing a pick rewrites the macro, leave alone puts the spell back", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	ns.Stack.Apply()
+	ns.Stack.SetPick("Earth Shock", "stop", true)
+	ns.Stack.Relink()
+	eq(Macro(state, "Earth Shock").body, "#showtooltip\n/stopcasting\n"
+		.. "/cast [@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Earth Shock")
+	ns.Stack.SetPick("Earth Shock", "chain", "none")
+	local result = ns.Stack.Relink()
+	eq(result.restored, 1)
+	eq(Macro(state, "Earth Shock"), nil)
+	eq(state.slots[1][2], 8046)
+	eq(Macro(state, "Lightning Bolt") ~= nil, true)
+end)
+
+test("nothing changes in a fight; it runs when the fight ends", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	state.combat = true
+	local result, why = ns.Stack.Apply()
+	eq(result, nil)
+	eq(why, "combat")
+	eq(#state.macros, 0)
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(#state.macros, 3)
+	state.combat = true
+	ns.Stack.Undo()
+	eq(#state.macros, 3)
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(#state.macros, 0)
+end)
+
+test("no free macro slots: the rest stay plain spells", function()
+	local state = Mock.DefaultState()
+	state.maxMacros = 2
+	local ns = Mock.Login(state)
+	local result = ns.Stack.Apply()
+	eq(result.made, 2)
+	eq(result.full, 1)
+	eq(#state.macros, 2)
+end)
+
+test("an older rank on the bar keeps its rank", function()
+	local state = Mock.DefaultState()
+	state.known[8042] = true
+	state.slots[5] = { "spell", 8042 }
+	local ns = Mock.Login(state)
+	ns.Stack.Apply()
+	eq(Macro(state, "Earth Shock R1").body,
+		"#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Earth Shock(Rank 1)")
+	eq(state.slots[5][2], "Earth Shock R1")
+	eq(state.slots[1][2], "Earth Shock")
+	ns.Stack.Undo()
+	eq(state.slots[5][2], 8042)
+end)
+
+test("pair: Purge and Cure Poison share a button", function()
+	local state = Mock.DefaultState()
+	state.slots[6] = { "spell", 370 }
+	state.slots[7] = { "spell", 526 }
+	local ns = Mock.Login(state)
+	ns.Stack.SetPick("Purge", "pair", "Cure Poison")
+	ns.Stack.Apply()
+	eq(Macro(state, "Purge").body,
+		"#showtooltip\n/cast [@mouseover,help,nodead][help,nodead][@targettarget,help,nodead] Cure Poison; "
+			.. "[@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Purge; [@player] Cure Poison")
+end)
+
+test("a macro over 255 letters is not made", function()
+	local state = Mock.DefaultState()
+	state.slots[6] = { "spell", 370 }
+	state.slots[7] = { "spell", 526 }
+	local ns = Mock.Login(state)
+	ns.db.chains.friend.steps = { "mouseover", "focus", "target", "targettarget", "player" }
+	ns.db.chains.enemy.steps = { "mouseover", "focus", "focustarget", "target", "targettarget" }
+	ns.Stack.SetPick("Purge", "pair", "Cure Poison")
+	local result = ns.Stack.Apply()
+	eq(result.long, 1)
+	eq(Macro(state, "Purge"), nil)
+	eq(state.slots[6][1], "spell")
+end)
+
+-- ---------------------------------------------------------------- adopt
+
+test("Adopt: a hand-written macro joins its chain and follows it", function()
+	local state = Mock.DefaultState()
+	state.slots[1] = { "macro", "ES" }
+	state.slots[13] = nil
+	state.macros[1] = { name = "ES", body = "#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead][@targettarget,harm,nodead] Earth Shock" }
+	state.macros[2] = { name = "Chat", body = "/say hello" }
+	local ns = Mock.Login(state)
+	local list = ns.Stack.Adoptable()
+	eq(#list, 1)
+	eq(list[1].name, "ES")
+	eq(list[1].chain, "enemy")
+	ns.Stack.Adopt(list[1])
+	eq(#ns.Stack.Adoptable(), 0)
+	ns.db.chains.enemy.steps = { "mouseover", "target" }
+	ns.Stack.Relink()
+	eq(Macro(state, "ES").body, "#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Earth Shock")
+	ns.Stack.Undo()
+	eq(Macro(state, "ES") ~= nil, true, "an adopted macro is never deleted")
+	eq(state.slots[1][2], "ES")
+end)
+
+test("Adopt: a target order no chain has makes a new chain", function()
+	local state = Mock.DefaultState()
+	state.macros[1] = { name = "HW", body = "/cast [@focus,help,nodead][@mouseover,help,nodead][@player] Healing Wave" }
+	local ns = Mock.Login(state)
+	local list = ns.Stack.Adoptable()
+	eq(#list, 1)
+	eq(list[1].chain, nil)
+	local key = ns.Stack.Adopt(list[1])
+	eq(ns.db.chains[key].kind, "help")
+	eq(table.concat(ns.db.chains[key].steps, ","), "focus,mouseover,player")
+	eq(Macro(state, "HW").body, "/cast [@focus,help,nodead][@mouseover,help,nodead][@player] Healing Wave",
+		"no #showtooltip added to a macro that had none")
+end)
+
+-- ---------------------------------------------------------------- auto convert
+
+test("auto convert: a spell put on the bars later gets its macro", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	ns.db.autoConvert = true
+	state.slots[6] = { "spell", 370 }
+	Mock.Fire("ACTIONBAR_SLOT_CHANGED", 6)
+	Mock.RunTimers()
+	eq(#state.macros, 0, "not before the first Apply")
+	ns.Stack.Apply()
+	state.slots[8] = { "spell", 526 }
+	Mock.Fire("ACTIONBAR_SLOT_CHANGED", 8)
+	Mock.RunTimers()
+	eq(state.slots[8][1], "macro")
+	eq(state.slots[8][2], "Cure Poison")
+end)
+
+-- ---------------------------------------------------------------- window and commands
+
+test("the window opens every page and the spell menu changes picks", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	local win = ns.Settings.Window()
+	for _, key in ipairs({ "bars", "chains", "macros", "options", "help" }) do
+		win:Open(key)
+	end
+	eq(ns.lastError, nil, "no error")
+	win:Open("bars")
+	local row = ns.Settings.harmRows[1]
+	eq(row.data.name, "Earth Shock")
+	eq(row.button.label:GetText(), "Enemy")
+	local menu = ns.Settings.SpellMenu(row.data)
+	ns.Stack.Apply()
+	for _, item in ipairs(menu) do
+		if item.kind == "check" and item.text == "Stop casting first" then
+			item.set()
+		end
+	end
+	eq(Macro(state, "Earth Shock").body:find("/stopcasting", 1, true) ~= nil, true, "the macro follows at once")
+	eq(ns.lastError, nil, "no error")
+end)
+
+test("chains page: new chain, steps, delete", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	local win = ns.Settings.Window()
+	win:Open("chains")
+	ns.Stack.Apply()
+	local key = ns.Settings.NewChain()
+	eq(ns.db.chains[key].kind, "harm")
+	ns.Settings.stepItems[3].set("")
+	eq(table.concat(ns.db.chains[key].steps, ","), "mouseover,target")
+	ns.Stack.SetPick("Earth Shock", "chain", key)
+	ns.Stack.Relink()
+	eq(Macro(state, "Earth Shock").body, "#showtooltip\n/cast [@mouseover,harm,nodead][harm,nodead] Earth Shock")
+	ns.Settings.DeleteChain()
+	eq(ns.db.chains[key], nil)
+	eq(Macro(state, "Earth Shock"), nil, "its spell is a plain spell again")
+	eq(state.slots[1][2], 8046)
+	eq(ns.lastError, nil, "no error")
+end)
+
+test("slash commands", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	_G.SlashCmdList.MACROSTACK("apply")
+	eq(#state.macros, 3)
+	eq(Mock.chat[#Mock.chat]:find("3 made", 1, true) ~= nil, true)
+	_G.SlashCmdList.MACROSTACK("undo")
+	eq(#state.macros, 0)
+	_G.SlashCmdList.MACROSTACK("")
+	eq(ns.Settings.IsShown(), true)
+	_G.SlashCmdList.MACROSTACK("help")
+	eq(ns.lastError, nil, "no error")
+end)
+
+test("saved settings: a damaged chain is dropped, defaults filled", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, chains = { enemy = { kind = "harm", steps = { "target" } }, bad = "x" } }
+	local ns = Mock.Login(state)
+	eq(ns.db.chains.bad, nil)
+	eq(#ns.db.chains.enemy.steps, 1, "the player's own chain is kept")
+	eq(ns.db.harmChain, "enemy")
+end)
+
+print(("%d passed, %d failed"):format(passed, failed))
+if failed > 0 then
+	os.exit(1)
+end

@@ -1,0 +1,198 @@
+-- MacroStack: every call into the game's macros, action slots and spells lives here, so a
+-- change in the client lands in one place. Values from the game pass through the kit's guards.
+
+local _, ns = ...
+
+local Compat = {}
+ns.Compat = Compat
+
+-- Action slots to look at: the main bars and the stance and form pages behind them.
+Compat.SLOTS = 180
+
+-- The icon a new macro gets: the question mark, which the game swaps for the spell's own.
+local QUESTION_MARK = 134400
+
+-- How many macros fit: account-wide, per character.
+function Compat.MacroLimits()
+	local consts = type(Constants) == "table" and Constants.MacroConsts
+	if type(consts) == "table" then
+		return ns.Number(consts.MAX_ACCOUNT_MACROS) or 120, ns.Number(consts.MAX_CHARACTER_MACROS) or 18
+	end
+	return 120, 18
+end
+
+-- How many macros exist: account-wide, per character.
+function Compat.MacroCounts()
+	if type(GetNumMacros) ~= "function" then
+		return 0, 0
+	end
+	local account, character = GetNumMacros()
+	return ns.Number(account) or 0, ns.Number(character) or 0
+end
+
+-- Character macro slots still free.
+function Compat.FreeMacros()
+	local _, max = Compat.MacroLimits()
+	local _, used = Compat.MacroCounts()
+	return math.max(0, max - used)
+end
+
+-- The text of the macro with this name (or index), or nil when there is none.
+function Compat.MacroBody(name)
+	if type(GetMacroInfo) ~= "function" then
+		return nil
+	end
+	local ok, found, _, body = pcall(GetMacroInfo, name)
+	if ok and ns.String(found) then
+		return ns.String(body) or ""
+	end
+	return nil
+end
+
+-- Every macro: { { name = , body = }, ... }, account-wide ones first.
+function Compat.Macros()
+	local out = {}
+	if type(GetMacroInfo) ~= "function" then
+		return out
+	end
+	local maxAccount = Compat.MacroLimits()
+	local account, character = Compat.MacroCounts()
+	local function Add(index)
+		local ok, name, _, body = pcall(GetMacroInfo, index)
+		if ok and ns.String(name) then
+			out[#out + 1] = { name = name, body = ns.String(body) or "" }
+		end
+	end
+	for i = 1, account do
+		Add(i)
+	end
+	for i = 1, character do
+		Add(maxAccount + i)
+	end
+	return out
+end
+
+-- Makes a character macro. Returns true when the game took it.
+function Compat.CreateMacro(name, body)
+	if type(CreateMacro) ~= "function" then
+		return false
+	end
+	local ok, index = pcall(CreateMacro, name, QUESTION_MARK, body, true)
+	return ok and index ~= nil
+end
+
+-- Rewrites the text of the macro with this name. Returns true when the game took it.
+function Compat.EditMacro(name, body)
+	if type(EditMacro) ~= "function" then
+		return false
+	end
+	return (pcall(EditMacro, name, nil, nil, body))
+end
+
+-- Deletes the macro with this name.
+function Compat.DeleteMacro(name)
+	if type(DeleteMacro) == "function" then
+		pcall(DeleteMacro, name)
+	end
+end
+
+-- What an action slot holds: "spell", spellID or "macro", macro name. Nil for anything else.
+function Compat.SlotAction(slot)
+	if type(GetActionInfo) ~= "function" then
+		return nil
+	end
+	local ok, kind, id = pcall(GetActionInfo, slot)
+	if not ok then
+		return nil
+	end
+	kind = ns.String(kind)
+	if kind == "spell" then
+		id = ns.Number(id)
+		if id and id > 0 then
+			return "spell", id
+		end
+	elseif kind == "macro" then
+		local name = ns.String(C_ActionBar.GetActionText(slot))
+		if name and name ~= "" then
+			return "macro", name
+		end
+	end
+	return nil
+end
+
+-- Puts whatever the cursor holds into the slot and drops what was there.
+local function Place(slot)
+	PlaceAction(slot)
+	ClearCursor()
+end
+
+-- Puts the macro with this name into an action slot. Out of combat only.
+function Compat.PutMacro(slot, name)
+	ClearCursor()
+	PickupMacro(name)
+	local kind = GetCursorInfo()
+	if kind ~= "macro" then
+		ClearCursor()
+		return false
+	end
+	Place(slot)
+	return true
+end
+
+-- Puts a spell into an action slot. Out of combat only.
+function Compat.PutSpell(slot, spellID)
+	ClearCursor()
+	C_Spell.PickupSpell(spellID)
+	local kind = GetCursorInfo()
+	if kind ~= "spell" then
+		ClearCursor()
+		return false
+	end
+	Place(slot)
+	return true
+end
+
+-- What MacroStack needs to know about a spell (an ID or a name), or nil:
+-- { id, name, rank, icon, kind = "harm" | "help" | "any" | "other" }.
+function Compat.Spell(spell)
+	local ok, info = pcall(C_Spell.GetSpellInfo, spell)
+	if not ok or type(info) ~= "table" then
+		return nil
+	end
+	local id, name = ns.Number(info.spellID), ns.String(info.name)
+	if not id or not name or name == "" then
+		return nil
+	end
+	local passive = ns.Known(C_Spell.IsSpellPassive(id))
+	if passive == true then
+		return nil
+	end
+	local help = ns.Known(C_Spell.IsSpellHelpful(id)) == true
+	local harm = ns.Known(C_Spell.IsSpellHarmful(id)) == true
+	local rank = ns.String(C_Spell.GetSpellSubtext(id))
+	return {
+		id = id,
+		name = name,
+		rank = rank ~= "" and rank or nil,
+		icon = ns.Known(info.iconID) or QUESTION_MARK,
+		kind = harm and help and "any" or harm and "harm" or help and "help" or "other",
+	}
+end
+
+-- The name of who a list of conditions would pick right now, or nil when none fits.
+-- Out of combat only: names can be hidden in a fight.
+function Compat.Pick(clauses)
+	if type(SecureCmdOptionParse) ~= "function" or ns.InCombat() then
+		return nil
+	end
+	local ok, hit, unit = pcall(SecureCmdOptionParse, clauses .. " x")
+	if not ok or hit == nil then
+		return nil
+	end
+	unit = ns.String(unit)
+	if not unit or unit == "" then
+		unit = "target"
+	end
+	local name = ns.String(UnitName(unit))
+	return name and name ~= "" and name or nil
+end

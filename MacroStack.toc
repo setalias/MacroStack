@@ -1,0 +1,34 @@
+## Interface: 16001
+## Title: MacroStack
+## Notes: Smart targeting for the spells on your bars: mouseover, target, target's target. No macro writing. /ms
+## Notes-deDE: Kluge Zielwahl für die Zauber auf deinen Leisten: Mouseover, Ziel, Ziel des Ziels. Ohne Makros zu schreiben. /ms
+## Notes-frFR: Ciblage malin pour les sorts de vos barres : survol, cible, cible de la cible. Sans écrire de macros. /ms
+## Notes-esES: Objetivos inteligentes para los hechizos de tus barras: ratón encima, objetivo, objetivo del objetivo. Sin escribir macros. /ms
+## Notes-esMX: Objetivos inteligentes para los hechizos de tus barras: ratón encima, objetivo, objetivo del objetivo. Sin escribir macros. /ms
+## Author: rooster808
+## Version: @project-version@
+## Category: Action Bars
+## Category-deDE: Aktionsleisten
+## Category-frFR: Barres d'action
+## Category-esES: Barras de acción
+## Category-esMX: Barras de acción
+## X-Localizations: enUS, deDE, frFR, esES, esMX
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+## SavedVariables: MacroStackDB
+## SavedVariablesPerCharacter: MacroStackCharDB
+
+Libs\LibStub\LibStub.lua
+Libs\ForeverKit\Kit.lua
+Libs\ForeverKit\Items.lua
+Libs\ForeverKit\Settings.lua
+Libs\ForeverKit\Panel.lua
+Libs\ForeverKit\TextWindow.lua
+Libs\ForeverKit\Minimap.lua
+Chains.lua
+Core.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Compat.lua
+Stack.lua
+Settings.lua
