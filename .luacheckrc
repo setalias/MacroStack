@@ -14,6 +14,8 @@ globals = {
 -- Game API the addon reads.
 read_globals = {
 	"LibStub",
+	"GetMacroIndexByName",
+	"GetMacroSpell",
 	"C_ActionBar",
 	"C_Spell",
 	"C_Timer",

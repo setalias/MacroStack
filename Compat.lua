@@ -51,7 +51,50 @@ function Compat.FindMacro(name)
 			return i, ns.String(body) or ""
 		end
 	end
+	-- Not found by walking the list: ask the game by name.
+	if type(GetMacroIndexByName) == "function" then
+		local ok, index = pcall(GetMacroIndexByName, name)
+		index = ok and ns.Number(index) or 0
+		if index > maxAccount then
+			local got, found, _, body = pcall(GetMacroInfo, index)
+			if got and not ns.IsSecret(found) and found == name then
+				return index, ns.String(body) or ""
+			end
+		end
+	end
 	return nil
+end
+
+-- The ID of the spell the macro with this name shows right now, or nil.
+function Compat.MacroSpell(name)
+	local index = Compat.FindMacro(name)
+	if not index or type(GetMacroSpell) ~= "function" then
+		return nil
+	end
+	local ok, id = pcall(GetMacroSpell, index)
+	return ok and ns.Number(id) or nil
+end
+
+-- What the game answers about macros and one action slot, as text, for finding faults.
+function Compat.Probe(slot)
+	local function Say(fn, ...)
+		if type(fn) ~= "function" then
+			return "missing"
+		end
+		local out = { pcall(fn, ...) }
+		for i = 1, #out do
+			out[i] = ns.IsSecret(out[i]) and "secret" or tostring(out[i]):gsub("\n", " / ")
+		end
+		return table.concat(out, " | ")
+	end
+	local maxAccount = Compat.MacroLimits()
+	return {
+		"GetNumMacros: " .. Say(GetNumMacros),
+		"MacroLimits: " .. Say(Compat.MacroLimits),
+		"GetMacroInfo first: " .. Say(GetMacroInfo, maxAccount + 1),
+		"GetActionInfo: " .. Say(GetActionInfo, slot),
+		"GetActionText: " .. Say(C_ActionBar.GetActionText, slot),
+	}
 end
 
 -- The text of the character macro with this name, or nil when there is none.
