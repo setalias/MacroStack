@@ -193,6 +193,28 @@ function Stack.Scan()
 			macroSpell[what].held[slot] = true
 		end
 	end
+	-- A macro on the bars that is word for word what MacroStack writes for its spell, but that
+	-- it has no record of (a lost record): it is taken back, so Undo and the list work again.
+	for slot = 1, Compat.SLOTS do
+		local kind, what = Compat.SlotAction(slot)
+		if kind == "macro" and not macroSpell[what] and not ns.char.made[what] then
+			local body = Compat.MacroBody(what)
+			local parsed = body and Chains.Parse(body)
+			local spell = parsed and Chains.SpellText(parsed.spell, parsed.rank)
+			local facts = spell and not byName[spell] and Compat.Spell(spell)
+			local want = facts and Stack.Body(spell, facts.kind)
+			-- Also the form it wrote before the tooltip line named the spell.
+			if want and (want == body or want:gsub("^#showtooltip [^\n]+", "#showtooltip") == body) then
+				ns.char.made[what] = { spell = spell, id = facts.id, kind = facts.kind, body = body, slots = {} }
+				local e = Entry(spell)
+				e.made, e.id, e.kind = what, facts.id, facts.kind
+				macroSpell[what] = e
+			end
+		end
+		if kind == "macro" and macroSpell[what] then
+			macroSpell[what].held[slot] = true
+		end
+	end
 	for _, e in ipairs(list) do
 		if not e.icon then
 			local facts = e.id and Compat.Spell(e.id) or Compat.Spell((Chains.SplitSpell(e.name)))
@@ -295,7 +317,9 @@ local function Restore(name)
 				Compat.PutSpell(slot, rec.slots[slot] or rec.id)
 			end
 		end
-		Compat.DeleteMacro(name)
+		if not Compat.DeleteMacro(name) then
+			return false -- the game kept it (a fight began): the record stays, so Undo can try again
+		end
 	end
 	ns.char.made[name] = nil
 	return ours
@@ -313,7 +337,9 @@ end
 -- Returns the counts, or nil and "combat".
 function Stack.Apply(relinkOnly, only)
 	if ns.InCombat() then
-		if not only then
+		if only then
+			Stack.waiting[only] = "apply"
+		else
 			Stack.pending = Stack.pending == "apply" and "apply" or (relinkOnly and "relink" or "apply")
 		end
 		return nil, "combat"
@@ -409,6 +435,7 @@ end
 -- Puts one spell back and deletes its macro. Returns the counts, or nil and "combat".
 function Stack.UndoOne(spell)
 	if ns.InCombat() then
+		Stack.waiting[spell] = "undo"
 		return nil, "combat"
 	end
 	local result = NewResult()
@@ -510,6 +537,9 @@ function Stack.Changed()
 	end
 end
 
+-- Single spells whose Apply or Undo waits for the end of a fight: [spell] = "apply" | "undo".
+Stack.waiting = {}
+
 -- Runs what a fight put off.
 local function AfterCombat()
 	local pending = Stack.pending
@@ -520,6 +550,15 @@ local function AfterCombat()
 		Stack.Apply()
 	elseif pending == "relink" then
 		Stack.Relink()
+	end
+	local waiting = Stack.waiting
+	Stack.waiting = {}
+	for spell, what in pairs(waiting) do
+		if what == "undo" then
+			Stack.UndoOne(spell)
+		else
+			Stack.ApplyOne(spell)
+		end
 	end
 end
 

@@ -100,4 +100,5 @@ ns.AddLocale("deDE", {
 	["Only enemies"] = "Nur Feinde",
 	["Only friends"] = "Nur Freunde",
 	["Only the living"] = "Nur Lebende",
+	["after the fight"] = "nach dem Kampf",
 })

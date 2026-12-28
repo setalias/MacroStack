@@ -252,6 +252,9 @@ end
 
 -- The grey note beside a spell: what state its macro is in.
 local function StateText(e)
+	if Stack.waiting[e.name] then
+		return L["after the fight"]
+	end
 	if e.made then
 		local rec = ns.char.made[e.made]
 		if rec and not Stack.Untouched(e.made) then

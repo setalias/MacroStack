@@ -37,16 +37,27 @@ function Compat.FreeMacros()
 	return math.max(0, max - used)
 end
 
--- The text of the macro with this name (or index), or nil when there is none.
-function Compat.MacroBody(name)
-	if type(GetMacroInfo) ~= "function" then
+-- The index of the character macro with exactly this name, or nil. Looked up one by one: asking
+-- the game by name can miss a name it reads differently (one made of spaces).
+function Compat.FindMacro(name)
+	if type(GetMacroInfo) ~= "function" or type(name) ~= "string" then
 		return nil
 	end
-	local ok, found, _, body = pcall(GetMacroInfo, name)
-	if ok and ns.String(found) then
-		return ns.String(body) or ""
+	local maxAccount = Compat.MacroLimits()
+	local _, character = Compat.MacroCounts()
+	for i = maxAccount + 1, maxAccount + character do
+		local ok, found, _, body = pcall(GetMacroInfo, i)
+		if ok and not ns.IsSecret(found) and found == name then
+			return i, ns.String(body) or ""
+		end
 	end
 	return nil
+end
+
+-- The text of the character macro with this name, or nil when there is none.
+function Compat.MacroBody(name)
+	local _, body = Compat.FindMacro(name)
+	return body
 end
 
 -- Every macro: { { name = , body = }, ... }, account-wide ones first.
@@ -91,33 +102,48 @@ end
 
 -- Renames the macro called old, keeping its text. Returns true when it now goes by new.
 function Compat.RenameMacro(old, new, body)
-	if type(EditMacro) ~= "function" then
+	local index = Compat.FindMacro(old)
+	if not index or type(EditMacro) ~= "function" then
 		return false
 	end
-	local ok, index = pcall(EditMacro, old, new, nil, body)
-	if not ok then
-		return false
+	pcall(EditMacro, index, new, nil, body)
+	if Compat.MacroBody(new) == body then
+		return true
 	end
-	if Compat.MacroBody(new) ~= body then
-		pcall(EditMacro, index, old, nil, body) -- the game did not keep the name: back to the old one
-		return false
+	if Compat.FindMacro(old) then
+		return false -- the game kept the old name
 	end
-	return true
+	-- The game gave it some other name: find it by its text and give the old name back.
+	local maxAccount = Compat.MacroLimits()
+	local _, character = Compat.MacroCounts()
+	for i = maxAccount + 1, maxAccount + character do
+		local ok, found, _, text = pcall(GetMacroInfo, i)
+		if ok and type(found) == "string" and not ns.IsSecret(found) and ns.String(text) == body
+			and not found:find("%S") then
+			pcall(EditMacro, i, old, nil, body)
+			break
+		end
+	end
+	return false
 end
 
 -- Rewrites the text of the macro with this name. Returns true when the game took it.
 function Compat.EditMacro(name, body)
-	if type(EditMacro) ~= "function" then
+	local index = Compat.FindMacro(name)
+	if not index or type(EditMacro) ~= "function" then
 		return false
 	end
-	return (pcall(EditMacro, name, nil, nil, body))
+	pcall(EditMacro, index, nil, nil, body)
+	return Compat.MacroBody(name) == body
 end
 
--- Deletes the macro with this name.
+-- Deletes the macro with this name. Returns true when it is gone.
 function Compat.DeleteMacro(name)
-	if type(DeleteMacro) == "function" then
-		pcall(DeleteMacro, name)
+	local index = Compat.FindMacro(name)
+	if index and type(DeleteMacro) == "function" then
+		pcall(DeleteMacro, index)
 	end
+	return Compat.FindMacro(name) == nil
 end
 
 -- What an action slot holds: "spell", spellID or "macro", macro name. Nil for anything else.
@@ -137,7 +163,7 @@ function Compat.SlotAction(slot)
 		end
 	elseif kind == "macro" then
 		local name = ns.String(C_ActionBar.GetActionText(slot))
-		if name and name ~= "" then
+		if name then
 			return "macro", name
 		end
 	end
@@ -152,8 +178,12 @@ end
 
 -- Puts the macro with this name into an action slot. Out of combat only.
 function Compat.PutMacro(slot, name)
+	local index = Compat.FindMacro(name)
+	if not index then
+		return false
+	end
 	ClearCursor()
-	PickupMacro(name)
+	PickupMacro(index)
 	local kind = GetCursorInfo()
 	if kind ~= "macro" then
 		ClearCursor()

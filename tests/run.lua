@@ -553,6 +553,44 @@ test("Parse: a macro that casts on the dead too is read back", function()
 	eq(ns.Chains.Parse("/cast [@mouseover,help,nodead][help] X"), nil, "half of them skip the dead")
 end)
 
+test("a macro whose record was lost is taken back, and Undo works on it", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	ns.Stack.Apply()
+	ns.char.made["Earth Shock"] = nil
+	local found
+	for _, e in ipairs(ns.Stack.Scan()) do
+		if e.name == "Earth Shock" then
+			found = e
+		end
+	end
+	eq(found and found.made, "Earth Shock", "back in the list")
+	eq(ns.Stack.UndoOne("Earth Shock").restored, 1)
+	eq(state.slots[1][1], "spell")
+	eq(Macro(state, "Earth Shock"), nil)
+	-- A macro the player wrote that is not what MacroStack would write is never taken.
+	state.macros[#state.macros + 1] = { name = "Mine", body = "/cast [@focus,harm,nodead] Earth Shock" }
+	state.slots[20] = { "macro", "Mine" }
+	ns.Stack.Scan()
+	eq(ns.char.made.Mine, nil)
+end)
+
+test("Undo on one spell in a fight waits for the end of it", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	ns.Stack.Apply()
+	state.combat = true
+	local result, why = ns.Stack.UndoOne("Earth Shock")
+	eq(result, nil)
+	eq(why, "combat")
+	eq(ns.char.made["Earth Shock"] ~= nil, true, "still known")
+	eq(state.slots[1][1], "macro")
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(state.slots[1][1], "spell")
+	eq(Macro(state, "Earth Shock"), nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
