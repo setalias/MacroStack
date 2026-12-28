@@ -4,6 +4,7 @@
 
 First version.
 
+- Its own painted icon.
 - Chains: target orders you set once (mouseover, target, target's target, focus, yourself).
 - Apply turns the spells on your bars into macros in the same slots. Undo all puts them back.
 - Change a chain and every macro on it is rewritten.

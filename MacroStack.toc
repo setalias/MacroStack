@@ -13,7 +13,7 @@
 ## Category-esES: Barras de acción
 ## Category-esMX: Barras de acción
 ## X-Localizations: enUS, deDE, frFR, esES, esMX
-## IconTexture: Interface\Icons\INV_Misc_Note_01
+## IconTexture: Interface\AddOns\MacroStack\Libs\ForeverKit\media\badge_MS
 ## SavedVariables: MacroStackDB
 ## SavedVariablesPerCharacter: MacroStackCharDB
 
