@@ -260,9 +260,9 @@ test("one spell at a time: its own Apply and Undo", function()
 	eq(state.slots[2][1], "spell", "the others stay plain spells")
 	eq(ns.char.applied, nil, "auto convert still waits for Apply all")
 	ns.Settings.Window():Open("bars")
-	local row = ns.Settings.harmRows[1]
+	local row = ns.Bars.harmRows[1]
 	eq(row.act.label:GetText(), "Undo")
-	eq(ns.Settings.harmRows[2].act.label:GetText(), "Apply")
+	eq(ns.Bars.harmRows[2].act.label:GetText(), "Apply")
 	result = ns.Stack.UndoOne("Earth Shock")
 	eq(result.restored, 1)
 	eq(#state.macros, 0)
@@ -329,30 +329,6 @@ end)
 
 -- ---------------------------------------------------------------- window and commands
 
-test("the window opens every page and the spell menu changes picks", function()
-	local state = Mock.DefaultState()
-	local ns = Login(state)
-	local win = ns.Settings.Window()
-	for _, key in ipairs({ "bars", "chains", "macros", "options", "help" }) do
-		win:Open(key)
-	end
-	eq(ns.lastError, nil, "no error")
-	win:Open("bars")
-	local row = ns.Settings.harmRows[1]
-	eq(row.data.name, "Earth Shock")
-	eq(row.button.label:GetText(), "Enemy")
-	eq(row.act.label:GetText(), "Apply")
-	local menu = ns.Settings.SpellMenu(row.data)
-	ns.Stack.Apply()
-	for _, item in ipairs(menu) do
-		if item.kind == "check" and item.text == "Stop casting first" then
-			item.set()
-		end
-	end
-	eq(Macro(state, "Earth Shock").body:find("/stopcasting", 1, true) ~= nil, true, "the macro follows at once")
-	eq(ns.lastError, nil, "no error")
-end)
-
 test("chains page: new chain, steps, delete", function()
 	local state = Mock.DefaultState()
 	local ns = Login(state)
@@ -361,7 +337,7 @@ test("chains page: new chain, steps, delete", function()
 	ns.Stack.Apply()
 	local key = ns.Settings.NewChain()
 	eq(ns.db.chains[key].kind, "harm")
-	ns.Settings.stepItems[3].set("")
+	eq(ns.Settings.chainSteps:Toggle("targettarget"), true)
 	eq(table.concat(ns.db.chains[key].steps, ","), "mouseover,target")
 	ns.Stack.SetPick("Earth Shock", "chain", key)
 	ns.Stack.Relink()
@@ -507,44 +483,6 @@ test("checkboxes: a spell can drop and add targets and conditions", function()
 	eq(Stack.Body("Lightning Bolt", "harm"), nil)
 end)
 
-test("checkboxes: the spell menu starts on the chain's picks and rewrites the macro", function()
-	local state = Mock.DefaultState()
-	local ns = Login(state)
-	local entry
-	for _, e in ipairs(ns.Stack.Scan()) do
-		if e.name == "Earth Shock" then
-			entry = e
-		end
-	end
-	-- The menu item for a unit or a flag.
-	local function Item(key)
-		for _, item in ipairs(ns.Settings.SpellMenu(entry)) do
-			if item.unit == key or item.flag == key then
-				return item
-			end
-		end
-	end
-	eq(Item("mouseover").get(), true)
-	eq(Item("target").get(), true)
-	eq(Item("targettarget").get(), true)
-	eq(Item("focus").get(), false)
-	eq(Item("player"), nil, "no yourself on an enemy spell")
-	eq(Item("kind").get(), true)
-	eq(Item("alive").get(), true)
-	-- Changed before Apply: the macro is made that way.
-	Item("targettarget").set()
-	eq(Item("targettarget").get(), false)
-	ns.Stack.Apply()
-	eq(Macro(state, "Earth Shock").body,
-		"#showtooltip Earth Shock\n/cast [@mouseover,harm,nodead][harm,nodead] Earth Shock")
-	-- Changed after: the macro follows.
-	Item("targettarget").set()
-	Item("alive").set()
-	eq(Macro(state, "Earth Shock").body,
-		"#showtooltip Earth Shock\n/cast [@mouseover,harm][harm][@targettarget,harm] Earth Shock")
-	eq(ns.char.spells["Earth Shock"].skip, nil, "back to the chain's own: nothing kept")
-end)
-
 test("Parse: a macro that casts on the dead too is read back", function()
 	local ns = Login(Mock.DefaultState())
 	local p = ns.Chains.Parse("#showtooltip Rebirth\n/cast [@mouseover,help][help] Rebirth")
@@ -591,21 +529,214 @@ test("Undo on one spell in a fight waits for the end of it", function()
 	eq(Macro(state, "Earth Shock"), nil)
 end)
 
-test("a click on a spell's name opens the label menu", function()
+-- ---------------------------------------------------------------- the Bars page
+
+-- Opens the window on the Bars page, the first setup question answered.
+local function OpenBars(ns)
+	ns.db.preset = "none"
+	ns.Settings.Window():Open("bars")
+	return ns.Bars
+end
+
+test("the window opens every page; a row says what its spell does", function()
 	local state = Mock.DefaultState()
-	local ns = Mock.Login(state)
-	ns.Stack.Apply()
-	ns.Settings.Toggle()
-	local row = ns.Settings.harmRows[1]
-	eq(row.data.name, "Earth Shock")
-	row:GetScript("OnMouseUp")(row, "LeftButton")
+	local ns = Login(state)
+	local win = ns.Settings.Window()
+	for _, key in ipairs({ "bars", "chains", "macros", "options", "help" }) do
+		win:Open(key)
+	end
 	eq(ns.lastError, nil, "no error")
-	local menu = ns.Settings.NameMenu(row.data)
-	eq(menu[2].text, "Label on the button...")
-	eq(menu[3].get(), true, "no label yet")
-	menu[3].set()
-	eq(Macro(state, "Earth Shock") ~= nil, true, "the spell's name as label")
-	eq(ns.Settings.NameMenu(row.data)[3].get(), false)
+	local Bars = OpenBars(ns)
+	local row = Bars.harmRows[1]
+	eq(row.data.name, "Earth Shock")
+	eq(row.summary:GetText(), "Mouseover, Target, Target's target")
+	eq(row.act.label:GetText(), "Apply")
+	eq(row.mark:IsShown(), false)
+	ns.Stack.Apply()
+	ns.Settings.Refresh()
+	eq(row.mark:IsShown(), true, "the gold mark of a macro")
+	eq(row.note:GetText(), "macro")
+	eq(ns.lastError, nil, "no error")
+end)
+
+test("card: a click on a row opens it, its list reorders and drops targets", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	local Bars = OpenBars(ns)
+	local row = Bars.harmRows[1]
+	row:GetScript("OnMouseUp")(row, "LeftButton")
+	eq(Bars.selected, "Earth Shock")
+	local card = Bars.card
+	eq(card:IsShown(), true)
+	eq(card.data.name, "Earth Shock")
+	eq(card.chain.label:GetText(), "Chain: Enemy")
+	eq(card.macro:GetText(), EARTH)
+	-- The list: the three in use, then the rest; no yourself on an enemy spell.
+	local names = {}
+	for i, r in ipairs(card.steps.rows) do
+		if r:IsShown() then
+			names[i] = r.unit
+		end
+	end
+	eq(table.concat(names, ","), "mouseover,target,targettarget,focus,focustarget,pet,plain")
+	eq(card.steps.rows[1].up:IsShown(), false, "the first cannot go up")
+	eq(card.steps.rows[1].down:IsShown(), true)
+	eq(card.steps.rows[4].down:IsShown(), false, "one not in use does not move")
+	-- Before Apply: target's target first, mouseover out.
+	card.steps:Move("targettarget", -1)
+	card.steps:Move("targettarget", -1)
+	card.steps:Toggle("mouseover")
+	eq(table.concat(ns.char.spells["Earth Shock"].steps, ","), "targettarget,target")
+	eq(card.chain.label:GetText(), "Chain: Enemy (own order)")
+	card.act:GetScript("OnClick")(card.act)
+	eq(Macro(state, "Earth Shock").body,
+		"#showtooltip Earth Shock\n/cast [@targettarget,harm,nodead][harm,nodead] Earth Shock")
+	eq(card.act.label:GetText(), "Undo")
+	-- After: the macro follows each change. "Whatever the game picks" stays last.
+	card.steps:Toggle("plain")
+	card.steps:Toggle("focus")
+	eq(Macro(state, "Earth Shock").body,
+		"#showtooltip Earth Shock\n/cast [@targettarget,harm,nodead][harm,nodead][@focus,harm,nodead][] Earth Shock")
+	eq(card.steps:Move("plain", -1), false, "it cannot move up")
+	-- The checks.
+	card.flags.alive.check:GetScript("OnClick")(card.flags.alive.check)
+	card.flags.stop.check:GetScript("OnClick")(card.flags.stop.check)
+	eq(Macro(state, "Earth Shock").body,
+		"#showtooltip Earth Shock\n/stopcasting\n/cast [@targettarget,harm][harm][@focus,harm][] Earth Shock")
+	-- Back to the chain's order.
+	card.back:GetScript("OnClick")(card.back)
+	eq(ns.char.spells["Earth Shock"].steps, nil)
+	eq(Macro(state, "Earth Shock").body,
+		"#showtooltip Earth Shock\n/stopcasting\n/cast [@mouseover,harm][harm][@targettarget,harm] Earth Shock")
+	-- The last target cannot be taken out.
+	ns.Stack.SetSteps("Earth Shock", "harm", { "target" })
+	eq(card.steps:Toggle("target"), false)
+	-- A second click on the row closes the card.
+	row:GetScript("OnMouseUp")(row, "LeftButton")
+	eq(Bars.selected, nil)
+	eq(card:IsShown(), false)
+	eq(ns.lastError, nil, "no error")
+end)
+
+test("target lists: at most five, yourself and the game's pick stay last", function()
+	local ns = Login(Mock.DefaultState())
+	local Bars = ns.Bars
+	eq(table.concat(Bars.Toggled({ "mouseover", "player" }, "focus"), ","), "mouseover,focus,player")
+	eq(table.concat(Bars.Toggled({ "mouseover", "plain" }, "player"), ","), "mouseover,player,plain")
+	eq(table.concat(Bars.Toggled({ "mouseover", "player" }, "plain"), ","), "mouseover,player,plain")
+	eq(Bars.Toggled({ "mouseover", "target", "targettarget", "focus", "pet" }, "focustarget"), nil, "full")
+	eq(Bars.Moved({ "mouseover", "player" }, "mouseover", 1), nil, "not past yourself")
+	eq(table.concat(Bars.Moved({ "mouseover", "target" }, "target", -1), ","), "target,mouseover")
+end)
+
+test("find and filter narrow the list", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	local Bars = OpenBars(ns)
+	eq(#Bars.Group("harm"), 2)
+	ns.Stack.ApplyOne("Earth Shock")
+	Bars.filter = "made"
+	ns.Settings.Refresh()
+	eq(#Bars.Group("harm"), 1)
+	eq(Bars.Group("harm")[1].name, "Earth Shock")
+	eq(Bars.harmRows[2]:IsShown(), false)
+	Bars.filter = "todo"
+	ns.Settings.Refresh()
+	eq(Bars.Group("harm")[1].name, "Lightning Bolt")
+	Bars.filter, Bars.search = "all", "light"
+	ns.Settings.Refresh()
+	eq(#Bars.Group("harm"), 1)
+	eq(#Bars.Group("help"), 0)
+	Bars.search = ""
+end)
+
+test("bars view: your buttons in their slots, a click opens the card", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	local Bars = OpenBars(ns)
+	ns.Stack.ApplyOne("Earth Shock")
+	Bars.viewItem.buttons[2]:GetScript("OnClick")(Bars.viewItem.buttons[2])
+	eq(ns.db.view, "bars")
+	eq(Bars.harmRows[1]:IsShown(), false, "the list is gone")
+	local cell = Bars.cells[1]
+	eq(cell:IsShown(), true)
+	eq(cell.data.name, "Earth Shock")
+	eq(cell.mark:IsShown(), true, "a macro already")
+	eq(Bars.cells[2].mark:IsShown(), false)
+	eq(Bars.cells[30].data, false, "an empty button opens nothing")
+	Bars.cells[2]:GetScript("OnClick")(Bars.cells[2])
+	eq(Bars.selected, Bars.cells[2].data.name)
+	eq(Bars.card:IsShown(), true)
+	Bars.viewItem.buttons[1]:GetScript("OnClick")(Bars.viewItem.buttons[1])
+	eq(Bars.harmRows[1]:IsShown(), true)
+	Bars.selected = nil
+	eq(ns.lastError, nil, "no error")
+end)
+
+test("a spell dragged onto the window opens its card", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	local Bars = OpenBars(ns)
+	state.cursor = { "spell", 331 }
+	eq(Bars.Drop(), true)
+	eq(state.cursor, nil, "the cursor is empty again")
+	eq(Bars.selected, "Healing Wave")
+	state.cursor = { "spell", 370 } -- Purge: known, on no bar
+	eq(Bars.Drop(), false)
+	eq(ns.Settings.lastResult, "Purge is not on your bars. Put it on a bar first.")
+	state.cursor = nil
+	eq(Bars.Drop(), false)
+	Bars.selected = nil
+end)
+
+test("first use: a starting setup sets the two chains, once", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	ns.Settings.Window():Open("bars")
+	local Bars = ns.Bars
+	eq(Bars.presetCard:IsShown(), true)
+	Bars.presetCard.buttons[3]:GetScript("OnClick")(Bars.presetCard.buttons[3])
+	eq(ns.db.preset, "simple")
+	eq(table.concat(ns.db.chains.enemy.steps, ","), "mouseover,target")
+	eq(table.concat(ns.db.chains.friend.steps, ","), "mouseover,target,player")
+	eq(Bars.presetCard:IsShown(), false)
+	Bars.Preset("heal")
+	eq(table.concat(ns.db.chains.enemy.steps, ","), "target,targettarget")
+	ns.db.preset = false
+	Bars.presetCard.skip:GetScript("OnClick")(Bars.presetCard.skip)
+	eq(ns.db.preset, "none")
+	eq(table.concat(ns.db.chains.enemy.steps, ","), "target,targettarget", "Not now changes nothing")
+end)
+
+test("Apply all shows what will change first", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	local Bars = OpenBars(ns)
+	local apply = Bars.buttons.buttons[1]
+	apply:GetScript("OnClick")(apply)
+	eq(#state.macros, 0, "nothing yet")
+	eq(table.concat(Bars.preview, ","), "Earth Shock,Healing Wave,Lightning Bolt")
+	eq(Bars.answer.buttons[1].label:GetText(), "Apply 3")
+	Bars.answer.buttons[2]:GetScript("OnClick")(Bars.answer.buttons[2])
+	eq(Bars.preview, nil)
+	eq(#state.macros, 0, "Cancel leaves the bars alone")
+	apply:GetScript("OnClick")(apply)
+	Bars.answer.buttons[1]:GetScript("OnClick")(Bars.answer.buttons[1])
+	eq(#state.macros, 3)
+	eq(Bars.preview, nil)
+	apply:GetScript("OnClick")(apply)
+	eq(Bars.preview, nil, "nothing new: no question")
+end)
+
+test("per-spell picks from the old menu still count", function()
+	local ns = Login(Mock.DefaultState())
+	ns.Stack.SetPick("Earth Shock", "skip", { targettarget = true })
+	eq(table.concat(ns.Stack.Steps("Earth Shock", "harm"), ","), "mouseover,target")
+	ns.Stack.SetSteps("Earth Shock", "harm", { "target" })
+	eq(ns.char.spells["Earth Shock"].skip, nil)
+	eq(table.concat(ns.Stack.Steps("Earth Shock", "harm"), ","), "target")
+	ns.Stack.SetSteps("Earth Shock", "harm", { "mouseover", "target", "targettarget" })
+	eq(ns.char.spells["Earth Shock"], nil, "the chain's own order keeps nothing")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

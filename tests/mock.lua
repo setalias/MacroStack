@@ -303,6 +303,9 @@ local function Install(state)
 	end
 	_G.GetCursorInfo = function()
 		if state.cursor then
+			if state.cursor[1] == "spell" then
+				return "spell", 1, "spell", state.cursor[2] -- as the game: slot, book, spell ID
+			end
 			return state.cursor[1], state.cursor[2]
 		end
 	end
@@ -325,6 +328,10 @@ local function Install(state)
 	_G.C_ActionBar = { GetActionText = function(slot)
 		local action = state.slots[slot]
 		return action and action[1] == "macro" and action[2] or nil
+	end, HasAction = function(slot)
+		return state.slots[slot] ~= nil
+	end, GetActionTexture = function(slot)
+		return state.slots[slot] and 134400 or nil
 	end }
 	-- A spell by ID, or by name: the best rank the character knows.
 	local function FindSpell(spell)

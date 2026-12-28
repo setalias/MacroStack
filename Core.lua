@@ -52,6 +52,8 @@ local DEFAULTS = {
 	selfMod = "none", -- "alt", "shift" or "ctrl": hold it to cast friend chains on yourself
 	attack = false, -- new harmful spells also start your attack
 	labels = "none", -- what a new macro's button says: "none" (nothing) or "spell" (the spell's name)
+	view = "list", -- the Bars page: "list" or "bars"
+	preset = false, -- the starting setup picked on first use (false: not asked yet)
 	autoConvert = false, -- spells put on the bars later get their macro on their own
 	minimapHide = false,
 }
@@ -61,6 +63,7 @@ ns.DEFAULTS = DEFAULTS
 --   spells[spell as listed] = { chain = key or "none", stop = bool, attack = bool,
 --                               pair = spell as listed, noTip = bool, bareTip = bool,
 --                               label = text on the button ("" for none; nil: the setting),
+--                               steps = { unit, ... } the spell's own target order (nil: the chain's),
 --                               skip = { [unit] = true } chain steps this spell leaves out,
 --                               add = { [unit] = true } steps it adds, dead = bool (the dead
 --                               count too), anyone = bool (friend or enemy is not asked) }

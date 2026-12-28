@@ -69,7 +69,12 @@ function Stack.Effective(spell, kind)
 	local pick = Stack.Pick(spell)
 	local skip, add = pick.skip or {}, pick.add or {}
 	local steps, has = {}, {}
-	for _, unit in ipairs(chain.steps) do
+	-- The spell's own order, when it has one, stands in for the chain's.
+	local from = chain.steps
+	if type(pick.steps) == "table" and #pick.steps > 0 then
+		from, skip, add = pick.steps, {}, {}
+	end
+	for _, unit in ipairs(from) do
 		if not skip[unit] then
 			steps[#steps + 1] = unit
 		end
@@ -96,6 +101,32 @@ function Stack.Effective(spell, kind)
 		return nil
 	end
 	return { kind = pick.anyone and "any" or chain.kind, steps = steps, dead = pick.dead == true or chain.dead }
+end
+
+-- The targets a spell casts on, in order ({} when it is left alone).
+function Stack.Steps(spell, kind)
+	local chain = Stack.Effective(spell, kind)
+	return chain and chain.steps or {}
+end
+
+-- Gives a spell its own target order. The chain's own order again (or nothing) clears it.
+function Stack.SetSteps(spell, kind, steps)
+	local chain = ns.db.chains[Stack.ChainKey(spell, kind)]
+	local same = chain ~= nil and steps ~= nil and #steps == #chain.steps
+	for i = 1, same and #steps or 0 do
+		same = same and steps[i] == chain.steps[i]
+	end
+	Stack.SetPick(spell, "skip", nil)
+	Stack.SetPick(spell, "add", nil)
+	if same or not steps or #steps == 0 then
+		Stack.SetPick(spell, "steps", nil)
+	else
+		local copy = {}
+		for i = 1, math.min(#steps, Chains.MAX_STEPS) do
+			copy[i] = steps[i]
+		end
+		Stack.SetPick(spell, "steps", copy)
+	end
 end
 
 -- What Chains.Build needs for a spell, or nil when it is left alone. spell is the spell as the

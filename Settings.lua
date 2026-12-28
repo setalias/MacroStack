@@ -12,6 +12,8 @@ local Chains = ns.Chains
 local Stack = ns.Stack
 local Compat = ns.Compat
 
+local Bars = ns.Bars
+
 local Settings = {}
 ns.Settings = Settings
 
@@ -37,6 +39,8 @@ local CHAIN_NAMES = {
 	focus = L["Focus first"],
 	self = L["Myself"],
 }
+
+Settings.UNIT_NAMES = UNIT_NAMES
 
 local KIND_NAMES = { harm = L["Enemies"], help = L["Friends"], any = L["Anyone"] }
 
@@ -240,321 +244,6 @@ function Settings.AskLabel(e)
 	return labelBox
 end
 
--- ----------------------------------------------------------------- the Bars page
-
-local scan = {} -- the last Stack.Scan(), shared by the page's three lists
-
--- The entries of one kind group ("harm", "help", or "other" for the rest).
-local function Group(kind)
-	local out = {}
-	for _, e in ipairs(scan) do
-		local k = e.kind
-		if k == "any" then
-			k = "other"
-		end
-		if k == kind then
-			out[#out + 1] = e
-		end
-	end
-	return out
-end
-
--- The grey note beside a spell: what state its macro is in.
-local function StateText(e)
-	if Stack.waiting[e.name] then
-		return L["after the fight"]
-	end
-	if e.made then
-		local rec = ns.char.made[e.made]
-		if rec and not Stack.Untouched(e.made) then
-			return L["changed by hand"]
-		end
-		if next(e.slots) then
-			return L["press Apply"] -- its macro exists, but a plain copy of the spell is on the bars too
-		end
-		return L["macro"]
-	end
-	local body, why = Stack.Body(e.name, e.kind)
-	if body then
-		return L["press Apply"]
-	end
-	return why == "long" and L["too long"] or ""
-end
-
--- What the chain menu of a spell holds, as data (the game's menu is drawn from it):
--- { { kind = "title" | "radio" | "check" | "divider" | "sub" | "button", text, get, set, run, items }, ... }
-function Settings.SpellMenu(e)
-	local function Changed()
-		Stack.Relink()
-		Stack.Changed()
-	end
-	local items = { { kind = "title", text = e.name } }
-	for _, choice in ipairs(ChainChoices(true)) do
-		local key, text = choice[1], choice[2]
-		if key ~= "none" then
-			text = text .. "  |cff8a8a8a" .. Settings.ChainSteps(key) .. "|r"
-		end
-		items[#items + 1] = { kind = "radio", text = text, get = function()
-			return Stack.ChainKey(e.name, e.kind) == key
-		end, set = function()
-			Stack.SetPick(e.name, "chain", key)
-			Changed()
-		end }
-	end
-	-- What this spell's macro checks, each one on as its chain has it and free to take out.
-	local chain = ns.db.chains[Stack.ChainKey(e.name, e.kind)]
-	if chain then
-		local inChain = {}
-		for _, unit in ipairs(chain.steps) do
-			inChain[unit] = true
-		end
-		-- A set of units kept on a pick ("skip" or "add"), flipped for one unit.
-		local function Flip(field, unit)
-			local set = {}
-			for k, v in pairs(Stack.Pick(e.name)[field] or {}) do
-				set[k] = v
-			end
-			set[unit] = not set[unit] or nil
-			Stack.SetPick(e.name, field, next(set) and set or nil)
-			Changed()
-		end
-		items[#items + 1] = { kind = "divider" }
-		items[#items + 1] = { kind = "title", text = L["Casts on, in this order"] }
-		for _, unit in ipairs(Chains.UNITS) do
-			if not (unit == "player" and chain.kind == "harm") then
-				items[#items + 1] = { kind = "check", text = UNIT_NAMES[unit], unit = unit, get = function()
-					local pick = Stack.Pick(e.name)
-					if inChain[unit] then
-						return not (pick.skip and pick.skip[unit])
-					end
-					return pick.add ~= nil and pick.add[unit] == true
-				end, set = function()
-					Flip(inChain[unit] and "skip" or "add", unit)
-				end }
-			end
-		end
-		items[#items + 1] = { kind = "divider" }
-		if chain.kind ~= "any" then
-			items[#items + 1] = { kind = "check", flag = "kind",
-				text = chain.kind == "harm" and L["Only enemies"] or L["Only friends"], get = function()
-					return not Stack.Pick(e.name).anyone
-				end, set = function()
-					Stack.SetPick(e.name, "anyone", not Stack.Pick(e.name).anyone or nil)
-					Changed()
-				end }
-		end
-		if not chain.dead then
-			items[#items + 1] = { kind = "check", flag = "alive", text = L["Only the living"], get = function()
-				return not Stack.Pick(e.name).dead
-			end, set = function()
-				Stack.SetPick(e.name, "dead", not Stack.Pick(e.name).dead or nil)
-				Changed()
-			end }
-		end
-	end
-	items[#items + 1] = { kind = "divider" }
-	items[#items + 1] = { kind = "check", text = L["Stop casting first"], get = function()
-		return Stack.Pick(e.name).stop == true
-	end, set = function()
-		Stack.SetPick(e.name, "stop", not Stack.Pick(e.name).stop or nil)
-		Changed()
-	end }
-	if e.kind == "harm" then
-		items[#items + 1] = { kind = "check", text = L["Start attack"], get = function()
-			local pick = Stack.Pick(e.name).attack
-			if pick == nil then
-				return ns.db.attack == true
-			end
-			return pick
-		end, set = function()
-			local pick = Stack.Pick(e.name).attack
-			if pick == nil then
-				pick = ns.db.attack == true
-			end
-			Stack.SetPick(e.name, "attack", not pick)
-			Changed()
-		end }
-	end
-	items[#items + 1] = { kind = "button", text = L["Label on the button..."], run = function()
-		Settings.AskLabel(e)
-	end }
-	-- One button for a friend and an enemy spell: the spells of the other kind on the bars.
-	local other = e.kind == "harm" and "help" or e.kind == "help" and "harm" or nil
-	local partners = other and Group(other) or {}
-	if #partners > 0 then
-		local sub = { { kind = "radio", text = L["Nothing"], get = function()
-			return Stack.Pick(e.name).pair == nil
-		end, set = function()
-			Stack.SetPick(e.name, "pair", nil)
-			Changed()
-		end } }
-		for _, p in ipairs(partners) do
-			sub[#sub + 1] = { kind = "radio", text = p.name, get = function()
-				return Stack.Pick(e.name).pair == p.name
-			end, set = function()
-				Stack.SetPick(e.name, "pair", p.name)
-				Changed()
-			end }
-		end
-		items[#items + 1] = { kind = "sub", items = sub,
-			text = other == "help" and L["On a friend, cast"] or L["On an enemy, cast"] }
-	end
-	return items
-end
-
--- The menu behind a spell's name: what its button says, and the way to change it.
-function Settings.NameMenu(e)
-	local label = Stack.Label(e.name)
-	return {
-		{ kind = "title", text = e.name },
-		{ kind = "button", text = L["Label on the button..."], run = function()
-			Settings.AskLabel(e)
-		end },
-		{ kind = "check", text = L["No label"], get = function()
-			return Stack.Label(e.name) == ""
-		end, set = function()
-			Settings.SetLabel(e.name, label == "" and (Chains.SplitSpell(e.name)) or "")
-		end },
-	}
-end
-
--- Draws menu data (Settings.SpellMenu) into one of the game's menus.
-local function FillMenu(root, items)
-	for _, item in ipairs(items) do
-		if item.kind == "title" then
-			root:CreateTitle(item.text)
-		elseif item.kind == "divider" then
-			root:CreateDivider()
-		elseif item.kind == "radio" then
-			root:CreateRadio(item.text, item.get, item.set)
-		elseif item.kind == "check" then
-			root:CreateCheckbox(item.text, item.get, item.set)
-		elseif item.kind == "button" then
-			root:CreateButton(item.text, item.run)
-		elseif item.kind == "sub" then
-			FillMenu(root:CreateButton(item.text), item.items)
-		end
-	end
-end
-
--- The hover tooltip of a spell row: the exact macro, and how much of the 255 it uses.
-local function SpellTip(r, tooltip)
-	local e = r.data
-	tooltip:AddLine(e.name)
-	local spec = Stack.Spec(e.name, e.kind)
-	if not spec then
-		tooltip:AddLine(L["Left as it is: a plain spell."], 0.6, 0.6, 0.6)
-		return
-	end
-	local body, length = Chains.Build(spec)
-	for line in (body .. "\n"):gmatch("(.-)\n") do
-		tooltip:AddLine(line, 1, 1, 1)
-	end
-	local over = length > Chains.MAX_BODY
-	tooltip:AddLine(L["%d of 255 letters"]:format(length), over and 1 or 0.6, over and 0.3 or 0.6, over and 0.3 or 0.6)
-end
-
--- One group of spells on the Bars page.
-local function SpellList(page, kind)
-	return List(page, {
-		buttonWidth = 170,
-		rows = function()
-			return Group(kind)
-		end,
-		paint = function(r, e)
-			r.icon:SetTexture(e.icon)
-			r.name:SetText(Kit.EscapeText(e.name))
-			r.note:SetText(StateText(e))
-			local text = Settings.ChainName(Stack.ChainKey(e.name, e.kind))
-			if Stack.Pick(e.name).pair and Stack.ChainKey(e.name, e.kind) ~= "none" then
-				text = text .. " + " .. Stack.Pick(e.name).pair
-			end
-			r.button.label:SetText(Kit.EscapeText(text))
-			-- The row's own button: Undo for a spell that is a macro, Apply for one that could be.
-			local can = Stack.Body(e.name, e.kind) ~= nil
-			local undo = e.made ~= nil and not next(e.slots)
-			r.act.label:SetText(undo and L["Undo"] or L["Apply"])
-			r.act:SetShown(undo or can)
-		end,
-		act = function(r)
-			local e = r.data
-			if e then
-				local undo = e.made ~= nil and not next(e.slots)
-				Settings.lastResult = ns.Report((undo and Stack.UndoOne or Stack.ApplyOne)(e.name))
-				Settings.Refresh()
-			end
-		end,
-		click = function(r)
-			if r.data then
-				local items = Settings.SpellMenu(r.data)
-				Kit.ContextMenu(r.button, function(_, root)
-					FillMenu(root, items)
-				end)
-			end
-		end,
-		-- A click on the name: the menu to change what the button says.
-		press = function(r)
-			local e = r.data
-			GameTooltip:Hide()
-			Kit.ContextMenu(r, function(_, root)
-				FillMenu(root, Settings.NameMenu(e))
-			end)
-		end,
-		tip = SpellTip,
-	})
-end
-
--- The line at the top of the Bars page: the last result, or where things stand.
-local function StatusText()
-	if Stack.pending then
-		return L["In a fight. MacroStack does it the moment the fight ends."]
-	end
-	if Settings.lastResult then
-		return Settings.lastResult
-	end
-	local made = 0
-	for _ in pairs(ns.char.made) do
-		made = made + 1
-	end
-	return L["%d spells on your bars. %d are MacroStack macros. %d macro slots free."]:format(#scan, made,
-		Compat.FreeMacros())
-end
-
--- Runs Apply or Undo from a button and keeps what it did for the status line.
-local function Run(fn)
-	Settings.lastResult = ns.Report(fn())
-	Settings.Refresh()
-end
-
--- The Bars page.
-local function BuildBars(page)
-	local status = page:Text("", 12, Kit.COLORS.text)
-	page:Add({
-		refresh = function()
-			scan = Stack.Scan()
-			status.fs:SetText(StatusText())
-		end,
-		place = function(y)
-			return y
-		end,
-	})
-	page:Buttons({
-		{ L["Apply all"], 120, function()
-			Run(Stack.Apply)
-		end },
-		{ L["Undo all"], 120, function()
-			Run(Stack.Undo)
-		end },
-	})
-	page:Text(L["Apply turns a spell into a macro in the same slot. Same keybind, same icon. Use a spell's own Apply, or Apply all. Point at a spell to read its macro."]) -- luacheck: no max line length
-	page:Section(L["Enemy spells"])
-	Settings.harmRows = SpellList(page, "harm")
-	page:Section(L["Friendly spells"])
-	Settings.helpRows = SpellList(page, "help")
-	page:Section(L["Other spells"], L["left alone unless you pick a chain"])
-	Settings.otherRows = SpellList(page, "other")
-end
-
 -- ----------------------------------------------------------------- the Chains page
 
 local editing = "enemy" -- the chain the Chains page shows
@@ -571,37 +260,6 @@ end
 local function ChainChanged()
 	Stack.Relink()
 	Settings.Refresh()
-end
-
--- Step choices: every unit, and "nothing" to end the chain there.
-local function StepChoices()
-	local list = { { "", L["Nothing"] } }
-	for _, unit in ipairs(Chains.UNITS) do
-		list[#list + 1] = { unit, UNIT_NAMES[unit] }
-	end
-	return list
-end
-
--- Sets step i of the chain being edited; "" removes it and closes the gap.
-local function SetStep(i, unit)
-	local chain = Editing()
-	if not chain then
-		return
-	end
-	local steps = {}
-	for n = 1, Chains.MAX_STEPS do
-		local step = chain.steps[n]
-		if n == i then
-			step = unit ~= "" and unit or nil
-		end
-		if step then
-			steps[#steps + 1] = step
-		end
-	end
-	if #steps > 0 then
-		chain.steps = steps
-		ChainChanged()
-	end
 end
 
 -- What the chain being edited writes, and who it would pick right now.
@@ -677,15 +335,36 @@ local function BuildChains(page)
 		end
 	end)
 	page:Section(L["Target order"], L["the first one that fits gets the spell"])
-	Settings.stepItems = {}
-	for i = 1, Chains.MAX_STEPS do
-		Settings.stepItems[i] = page:Dropdown(L["Step %d"]:format(i), nil, StepChoices, function()
+	local steps = Bars.StepList(page.content, {
+		get = function()
 			local chain = Editing()
-			return chain and chain.steps[i] or ""
-		end, function(v)
-			SetStep(i, v)
-		end)
-	end
+			return chain and chain.steps or {}
+		end,
+		kind = function()
+			local chain = Editing()
+			return chain and chain.kind or "any"
+		end,
+		set = function(list)
+			local chain = Editing()
+			if chain then
+				chain.steps = list
+				ChainChanged()
+			end
+		end,
+	})
+	Settings.chainSteps = steps
+	page:Add({
+		refresh = function()
+			steps.Refresh()
+		end,
+		place = function(y)
+			steps:ClearAllPoints()
+			steps:SetPoint("TOPLEFT", 12, -(y + 6))
+			steps:SetWidth(300)
+			steps:Show()
+			return y + 6 + steps.height + 8
+		end,
+	})
 	local preview = page:Text("", 12, Kit.COLORS.dim)
 	preview.refresh = function()
 		preview.fs:SetText(ChainPreview())
@@ -833,7 +512,7 @@ end
 local PAGES = {
 	{ group = "MacroStack" },
 	{ key = "bars", label = L["Bars"], subtitle = L["Every spell on your bars finds its own target."],
-		build = BuildBars, reset = false },
+		build = Bars.Build, reset = false },
 	{ key = "chains", label = L["Chains"], subtitle = L["Who a spell goes to, in order."], build = BuildChains,
 		reset = false },
 	{ key = "macros", label = L["Your macros"], subtitle = L["Hand-written macros MacroStack can take over."],

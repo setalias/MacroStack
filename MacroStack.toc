@@ -32,4 +32,5 @@ Locales\frFR.lua
 Locales\esES.lua
 Compat.lua
 Stack.lua
+Bars.lua
 Settings.lua

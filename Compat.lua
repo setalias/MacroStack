@@ -196,6 +196,33 @@ function Compat.SlotAction(slot)
 	return nil
 end
 
+-- The icon an action slot shows, or nil for an empty one.
+function Compat.SlotIcon(slot)
+	local ok, has = pcall(C_ActionBar.HasAction, slot)
+	if not ok or ns.Known(has) ~= true then
+		return nil
+	end
+	local got, icon = pcall(C_ActionBar.GetActionTexture, slot)
+	return got and ns.Known(icon) or nil
+end
+
+-- The ID of the spell on the cursor (dragged from a bar or the spellbook), or nil.
+function Compat.CursorSpell()
+	if type(GetCursorInfo) ~= "function" then
+		return nil
+	end
+	local kind, _, _, id = GetCursorInfo()
+	if kind == "spell" then
+		return ns.Number(id)
+	end
+	return nil
+end
+
+-- Empties the cursor.
+function Compat.DropCursor()
+	ClearCursor()
+end
+
 -- Puts whatever the cursor holds into the slot and drops what was there.
 local function Place(slot)
 	PlaceAction(slot)
