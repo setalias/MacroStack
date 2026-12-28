@@ -101,4 +101,5 @@ ns.AddLocale("esES", {
 	["Only friends"] = "Solo amigos",
 	["Only the living"] = "Solo vivos",
 	["after the fight"] = "tras el combate",
+	["No label"] = "Sin texto",
 })

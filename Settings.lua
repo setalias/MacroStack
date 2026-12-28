@@ -83,6 +83,7 @@ end
 -- opts.rows() -> { row data, ... }; opts.paint(r, data) fills r.icon, r.name, r.note, r.button;
 -- opts.click(r) runs on the button; opts.tip(r, tooltip) fills the hover tooltip (optional).
 -- opts.act(r) (optional) adds a second, small button at the far right (r.act).
+-- opts.press(r) (optional) runs on a left click on the row itself (its icon and name).
 -- Returns the row frames (r.data is what the row shows).
 local ACT_W = 70 -- the width of a row's second button
 local function List(page, opts)
@@ -134,6 +135,14 @@ local function List(page, opts)
 			end)
 			r:SetScript("OnLeave", function()
 				GameTooltip:Hide()
+			end)
+		end
+		if opts.press then
+			r:EnableMouse(true)
+			r:SetScript("OnMouseUp", function(self, button)
+				if button == "LeftButton" and self.data then
+					opts.press(self)
+				end
 			end)
 		end
 		rows[i] = r
@@ -393,6 +402,22 @@ function Settings.SpellMenu(e)
 	return items
 end
 
+-- The menu behind a spell's name: what its button says, and the way to change it.
+function Settings.NameMenu(e)
+	local label = Stack.Label(e.name)
+	return {
+		{ kind = "title", text = e.name },
+		{ kind = "button", text = L["Label on the button..."], run = function()
+			Settings.AskLabel(e)
+		end },
+		{ kind = "check", text = L["No label"], get = function()
+			return Stack.Label(e.name) == ""
+		end, set = function()
+			Settings.SetLabel(e.name, label == "" and (Chains.SplitSpell(e.name)) or "")
+		end },
+	}
+end
+
 -- Draws menu data (Settings.SpellMenu) into one of the game's menus.
 local function FillMenu(root, items)
 	for _, item in ipairs(items) do
@@ -466,6 +491,14 @@ local function SpellList(page, kind)
 					FillMenu(root, items)
 				end)
 			end
+		end,
+		-- A click on the name: the menu to change what the button says.
+		press = function(r)
+			local e = r.data
+			GameTooltip:Hide()
+			Kit.ContextMenu(r, function(_, root)
+				FillMenu(root, Settings.NameMenu(e))
+			end)
 		end,
 		tip = SpellTip,
 	})

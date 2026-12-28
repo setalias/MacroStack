@@ -591,6 +591,23 @@ test("Undo on one spell in a fight waits for the end of it", function()
 	eq(Macro(state, "Earth Shock"), nil)
 end)
 
+test("a click on a spell's name opens the label menu", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	ns.Stack.Apply()
+	ns.Settings.Toggle()
+	local row = ns.Settings.harmRows[1]
+	eq(row.data.name, "Earth Shock")
+	row:GetScript("OnMouseUp")(row, "LeftButton")
+	eq(ns.lastError, nil, "no error")
+	local menu = ns.Settings.NameMenu(row.data)
+	eq(menu[2].text, "Label on the button...")
+	eq(menu[3].get(), true, "no label yet")
+	menu[3].set()
+	eq(Macro(state, "Earth Shock") ~= nil, true, "the spell's name as label")
+	eq(ns.Settings.NameMenu(row.data)[3].get(), false)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

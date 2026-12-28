@@ -101,4 +101,5 @@ ns.AddLocale("deDE", {
 	["Only friends"] = "Nur Freunde",
 	["Only the living"] = "Nur Lebende",
 	["after the fight"] = "nach dem Kampf",
+	["No label"] = "Keine Beschriftung",
 })
