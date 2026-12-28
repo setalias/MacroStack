@@ -80,28 +80,6 @@ function Compat.MacroSpell(name)
 	return ok and ns.Number(id) or nil
 end
 
--- What the game answers about macros and one action slot, as text, for finding faults.
-function Compat.Probe(slot)
-	local function Say(fn, ...)
-		if type(fn) ~= "function" then
-			return "missing"
-		end
-		local out = { pcall(fn, ...) }
-		for i = 1, #out do
-			out[i] = ns.IsSecret(out[i]) and "secret" or tostring(out[i]):gsub("\n", " / ")
-		end
-		return table.concat(out, " | ")
-	end
-	local maxAccount = Compat.MacroLimits()
-	return {
-		"GetNumMacros: " .. Say(GetNumMacros),
-		"MacroLimits: " .. Say(Compat.MacroLimits),
-		"GetMacroInfo first: " .. Say(GetMacroInfo, maxAccount + 1),
-		"GetActionInfo: " .. Say(GetActionInfo, slot),
-		"GetActionText: " .. Say(C_ActionBar.GetActionText, slot),
-	}
-end
-
 -- The text of the character macro with this name, or nil when there is none.
 function Compat.MacroBody(name)
 	local _, body = Compat.FindMacro(name)

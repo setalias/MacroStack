@@ -197,7 +197,6 @@ function Stack.Scan()
 	end
 	-- A macro on the bars that is word for word what MacroStack writes for its spell, but that
 	-- it has no record of (a lost record): it is taken back, so Undo and the list work again.
-	local probe = {}
 	for slot = 1, Compat.SLOTS do
 		local kind, what = Compat.SlotAction(slot)
 		if kind == "macro" and not fight and not macroSpell[what] and not ns.char.made[what] then
@@ -210,14 +209,6 @@ function Stack.Scan()
 				facts.kind = parsed.kind
 			end
 			local want = facts and Stack.Body(spell, facts.kind)
-			if #probe < 60 then
-				probe[#probe + 1] = ("slot %d [%s] body=%s parsed=%s spell=%s facts=%s want=%s"):format(slot,
-					tostring(what), tostring(body and #body), tostring(parsed ~= nil), tostring(spell),
-					tostring(facts and facts.id), tostring(want and (want == body and "same" or #want)))
-				for _, line in ipairs(Compat.Probe(slot)) do
-					probe[#probe + 1] = line
-				end
-			end
 			-- Also the form it wrote before the tooltip line named the spell.
 			if want and (want == body or want:gsub("^#showtooltip [^\n]+", "#showtooltip") == body) then
 				ns.char.made[what] = { spell = spell, id = facts.id, kind = facts.kind, body = body, slots = {} }
@@ -229,14 +220,8 @@ function Stack.Scan()
 		if kind == "macro" and macroSpell[what] then
 			macroSpell[what].held[slot] = true
 		end
-		if kind == nil and not fight and #probe < 60 then
-			local lines = Compat.Probe(slot)
-			if lines[4]:find("macro", 1, true) then
-				probe[#probe + 1] = ("slot %d unread: %s ; %s"):format(slot, lines[4], lines[5])
-			end
-		end
 	end
-	ns.char.probe = #probe > 0 and probe or nil
+	ns.char.probe = nil -- what test builds wrote down
 	for _, e in ipairs(list) do
 		if not e.icon then
 			local facts = e.id and Compat.Spell(e.id) or Compat.Spell((Chains.SplitSpell(e.name)))
