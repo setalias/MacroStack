@@ -82,7 +82,9 @@ end
 -- A list of rows on a page: icon, name, grey note, and one button on the right.
 -- opts.rows() -> { row data, ... }; opts.paint(r, data) fills r.icon, r.name, r.note, r.button;
 -- opts.click(r) runs on the button; opts.tip(r, tooltip) fills the hover tooltip (optional).
+-- opts.act(r) (optional) adds a second, small button at the far right (r.act).
 -- Returns the row frames (r.data is what the row shows).
+local ACT_W = 70 -- the width of a row's second button
 local function List(page, opts)
 	local C = Kit.COLORS
 	local rows, data = {}, {}
@@ -106,7 +108,16 @@ local function List(page, opts)
 			opts.click(r)
 		end)
 		r.button:SetHeight(22)
-		r.button:SetPoint("RIGHT", -6, 0)
+		if opts.act then
+			r.act = Kit.FlatButton(r, "", ACT_W, function()
+				opts.act(r)
+			end)
+			r.act:SetHeight(22)
+			r.act:SetPoint("RIGHT", -6, 0)
+			r.button:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
+		else
+			r.button:SetPoint("RIGHT", -6, 0)
+		end
 		r.button.label:SetWordWrap(false)
 		r.note = Kit.Text(r, 10, C.dim)
 		r.note:SetJustifyH("RIGHT")
@@ -144,7 +155,7 @@ local function List(page, opts)
 		place = function(y, width)
 			for i = 1, #data do
 				local r = rows[i]
-				r.name:SetWidth(math.max(80, width - (opts.buttonWidth or 170) - 150))
+				r.name:SetWidth(math.max(80, width - (opts.buttonWidth or 170) - (opts.act and ACT_W + 6 or 0) - 150))
 				r:ClearAllPoints()
 				r:SetPoint("TOPLEFT", 0, -y)
 				r:SetPoint("TOPRIGHT", 0, -y)
@@ -312,6 +323,19 @@ local function SpellList(page, kind)
 				text = text .. " + " .. Stack.Pick(e.name).pair
 			end
 			r.button.label:SetText(Kit.EscapeText(text))
+			-- The row's own button: Undo for a spell that is a macro, Apply for one that could be.
+			local can = Stack.Body(e.name, e.kind) ~= nil
+			local undo = e.made ~= nil and not next(e.slots)
+			r.act.label:SetText(undo and L["Undo"] or L["Apply"])
+			r.act:SetShown(undo or can)
+		end,
+		act = function(r)
+			local e = r.data
+			if e then
+				local undo = e.made ~= nil and not next(e.slots)
+				Settings.lastResult = ns.Report((undo and Stack.UndoOne or Stack.ApplyOne)(e.name))
+				Settings.Refresh()
+			end
 		end,
 		click = function(r)
 			if r.data then
@@ -360,14 +384,14 @@ local function BuildBars(page)
 		end,
 	})
 	page:Buttons({
-		{ L["Apply"], 120, function()
+		{ L["Apply all"], 120, function()
 			Run(Stack.Apply)
 		end },
 		{ L["Undo all"], 120, function()
 			Run(Stack.Undo)
 		end },
 	})
-	page:Text(L["Apply turns each spell into a macro in the same slot. Same keybind, same icon. Point at a spell to read its macro."]) -- luacheck: no max line length
+	page:Text(L["Apply turns a spell into a macro in the same slot. Same keybind, same icon. Use a spell's own Apply, or Apply all. Point at a spell to read its macro."]) -- luacheck: no max line length
 	page:Section(L["Enemy spells"])
 	Settings.harmRows = SpellList(page, "harm")
 	page:Section(L["Friendly spells"])
@@ -713,7 +737,7 @@ end
 local function FillTooltip(tooltip)
 	tooltip:AddLine("MacroStack")
 	tooltip:AddLine(L["Left-click: settings"], 0.7, 0.7, 0.7)
-	tooltip:AddLine(L["Right-click: Apply"], 0.7, 0.7, 0.7)
+	tooltip:AddLine(L["Right-click: Apply all"], 0.7, 0.7, 0.7)
 end
 
 -- Left-click opens or closes settings, right-click applies (the result shows on screen).

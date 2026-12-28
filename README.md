@@ -22,7 +22,7 @@ Languages: English, Deutsch, Français, Español.
 
 1.  Type `/ms`.
 2.  Pick a chain for any spell you want different. Point at a spell to read its macro.
-3.  Press Apply. Undo all puts every spell back.
+3.  Press Apply on a spell, or Apply all. Undo puts a spell back.
 
 Settings: `/ms`, or left-click the minimap button.
 

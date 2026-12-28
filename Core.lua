@@ -131,7 +131,7 @@ end)
 function ns.Help()
 	return {
 		L["/ms - open or close MacroStack"],
-		L["/ms apply - turn the spells on your bars into macros"],
+		L["/ms apply - turn every spell on your bars into a macro"],
 		L["/ms undo - put every spell back and delete MacroStack's macros"],
 	}
 end

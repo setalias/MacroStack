@@ -215,15 +215,26 @@ end
 -- Makes the macros the picks ask for and puts them where the spells are. With relinkOnly, only
 -- brings the macros that exist in line (rewritten after a chain changed, put back when their
 -- spell is now left alone). In a fight it waits for the end of it.
+-- With only (a spell as listed), just that spell, and a fight is not waited out.
 -- Returns the counts, or nil and "combat".
-function Stack.Apply(relinkOnly)
+function Stack.Apply(relinkOnly, only)
 	if ns.InCombat() then
-		Stack.pending = Stack.pending == "apply" and "apply" or (relinkOnly and "relink" or "apply")
+		if not only then
+			Stack.pending = Stack.pending == "apply" and "apply" or (relinkOnly and "relink" or "apply")
+		end
 		return nil, "combat"
 	end
 	local result = NewResult()
 	Stack.busy = true
-	for _, e in ipairs(Stack.Scan()) do
+	local entries = Stack.Scan()
+	if only then
+		for i = #entries, 1, -1 do
+			if entries[i].name ~= only then
+				table.remove(entries, i)
+			end
+		end
+	end
+	for _, e in ipairs(entries) do
 		local want, why = Stack.Body(e.name, e.kind)
 		local rec = e.made and ns.char.made[e.made]
 		if rec then
@@ -265,9 +276,34 @@ function Stack.Apply(relinkOnly)
 		end
 	end
 	Stack.busy = false
-	if not relinkOnly then
+	if not relinkOnly and not only then
 		ns.char.applied = true
 	end
+	Stack.Changed()
+	return result
+end
+
+-- Makes (or brings in line) the macro of one spell only.
+function Stack.ApplyOne(spell)
+	return Stack.Apply(false, spell)
+end
+
+-- Puts one spell back and deletes its macro. Returns the counts, or nil and "combat".
+function Stack.UndoOne(spell)
+	if ns.InCombat() then
+		return nil, "combat"
+	end
+	local result = NewResult()
+	Stack.busy = true
+	for name, rec in pairs(ns.char.made) do
+		if rec.spell == spell then
+			if Restore(name) then
+				result.restored = result.restored + 1
+			end
+			break
+		end
+	end
+	Stack.busy = false
 	Stack.Changed()
 	return result
 end

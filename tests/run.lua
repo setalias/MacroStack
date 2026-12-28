@@ -243,6 +243,28 @@ test("a macro over 255 letters is not made", function()
 	eq(state.slots[6][1], "spell")
 end)
 
+test("one spell at a time: its own Apply and Undo", function()
+	local state = Mock.DefaultState()
+	local ns = Mock.Login(state)
+	local result = ns.Stack.ApplyOne("Earth Shock")
+	eq(result.made, 1)
+	eq(#state.macros, 1)
+	eq(state.slots[1][2], "Earth Shock")
+	eq(state.slots[2][1], "spell", "the others stay plain spells")
+	eq(ns.char.applied, nil, "auto convert still waits for Apply all")
+	ns.Settings.Window():Open("bars")
+	local row = ns.Settings.harmRows[1]
+	eq(row.act.label:GetText(), "Undo")
+	eq(ns.Settings.harmRows[2].act.label:GetText(), "Apply")
+	result = ns.Stack.UndoOne("Earth Shock")
+	eq(result.restored, 1)
+	eq(#state.macros, 0)
+	eq(state.slots[1][2], 8046)
+	state.combat = true
+	eq(ns.Stack.ApplyOne("Earth Shock"), nil)
+	eq(ns.Stack.pending, nil, "a single spell is not queued")
+end)
+
 -- ---------------------------------------------------------------- adopt
 
 test("Adopt: a hand-written macro joins its chain and follows it", function()
@@ -312,6 +334,7 @@ test("the window opens every page and the spell menu changes picks", function()
 	local row = ns.Settings.harmRows[1]
 	eq(row.data.name, "Earth Shock")
 	eq(row.button.label:GetText(), "Enemy")
+	eq(row.act.label:GetText(), "Apply")
 	local menu = ns.Settings.SpellMenu(row.data)
 	ns.Stack.Apply()
 	for _, item in ipairs(menu) do
