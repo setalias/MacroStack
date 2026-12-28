@@ -13,6 +13,8 @@ Languages: English, Deutsch, Français, Español.
 *   **Linked.** Change a chain and every macro on it is rewritten.
 *   **Adopt.** Takes over the macros you already wrote by hand.
 *   **Two in one.** A friend spell and an enemy spell on one button.
+*   **Your call.** Select the targets and checks for any one spell.
+*   **Labels.** Buttons stay clean, or say what you type.
 *   **Extras.** Stop casting first, start attack, hold a key to cast on yourself.
 *   **Ranks.** Best rank by default. An older rank on your bar keeps its rank.
 *   **Try it.** See who a chain would pick right now before you use it.

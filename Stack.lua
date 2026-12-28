@@ -58,11 +58,51 @@ local function Attack(pick, kind)
 	return kind == "harm" and ns.db.attack == true
 end
 
+-- The chain as one spell uses it: the picked chain with this spell's own changes (steps taken
+-- out or added, the dead counted, friend or enemy no longer asked). Nil when it is left alone.
+function Stack.Effective(spell, kind)
+	local key = Stack.ChainKey(spell, kind)
+	local chain = ns.db.chains[key]
+	if key == "none" or not chain then
+		return nil
+	end
+	local pick = Stack.Pick(spell)
+	local skip, add = pick.skip or {}, pick.add or {}
+	local steps, has = {}, {}
+	for _, unit in ipairs(chain.steps) do
+		if not skip[unit] then
+			steps[#steps + 1] = unit
+		end
+		has[unit] = true
+	end
+	-- Added steps go in the order the menu lists them, ahead of yourself and "whatever the game picks".
+	for _, unit in ipairs(Chains.UNITS) do
+		if add[unit] and not has[unit] then
+			local at = #steps + 1
+			if unit ~= "player" and unit ~= "plain" then
+				for i, step in ipairs(steps) do
+					if step == "player" or step == "plain" then
+						at = i
+						break
+					end
+				end
+			elseif unit == "player" and steps[#steps] == "plain" then
+				at = #steps
+			end
+			table.insert(steps, at, unit)
+		end
+	end
+	if #steps == 0 then
+		return nil
+	end
+	return { kind = pick.anyone and "any" or chain.kind, steps = steps, dead = pick.dead == true or chain.dead }
+end
+
 -- What Chains.Build needs for a spell, or nil when it is left alone. spell is the spell as the
 -- list names it: its name, with "(Rank 3)" behind it when the bar holds an older rank.
 function Stack.Spec(spell, kind)
-	local key = Stack.ChainKey(spell, kind)
-	if key == "none" then
+	local chain = Stack.Effective(spell, kind)
+	if not chain then
 		return nil
 	end
 	local pick = Stack.Pick(spell)
@@ -70,17 +110,17 @@ function Stack.Spec(spell, kind)
 	local spec = {
 		spell = name,
 		rank = rank,
-		chain = ns.db.chains[key],
+		chain = chain,
 		stop = pick.stop == true,
 		attack = Attack(pick, kind),
 		noTip = pick.noTip == true,
+		bareTip = pick.bareTip == true,
 		selfMod = ns.db.selfMod,
 	}
 	if pick.pair then
 		local otherName, otherRank = Chains.SplitSpell(pick.pair)
 		local other = Compat.Spell(otherName)
-		local otherKey = other and Stack.ChainKey(pick.pair, other.kind) or "none"
-		local otherChain = ns.db.chains[otherKey]
+		local otherChain = other and Stack.Effective(pick.pair, other.kind)
 		-- A pair is one friendly chain and one enemy chain. Anything else: the spell alone.
 		if otherChain and otherChain.kind ~= "any" and spec.chain.kind ~= "any"
 			and otherChain.kind ~= spec.chain.kind then
@@ -165,6 +205,43 @@ function Stack.Scan()
 	return list
 end
 
+-- What the button of a spell's macro should say: the pick, else the setting. "" for nothing.
+function Stack.Label(spell)
+	local label = Stack.Pick(spell).label
+	if type(label) == "string" then
+		return Chains.Cut(label, Chains.MAX_NAME)
+	end
+	if ns.db.labels == "spell" then
+		return Chains.Cut((Chains.SplitSpell(spell)), Chains.MAX_NAME)
+	end
+	return ""
+end
+
+-- A macro name that shows as label and that no macro uses yet, or nil. A macro's name is what
+-- its button says, so "no label" is a name of spaces: one, two, three... each macro its own.
+local function LabelName(label)
+	if label == "" then
+		for n = 1, Chains.MAX_NAME do
+			local name = (" "):rep(n)
+			if Compat.MacroBody(name) == nil then
+				return name
+			end
+		end
+		return nil
+	end
+	if Compat.MacroBody(label) == nil then
+		return label
+	end
+	local base = Chains.Cut(label, Chains.MAX_NAME - 2)
+	for n = 2, 9 do
+		local name = base .. " " .. n
+		if Compat.MacroBody(name) == nil then
+			return name
+		end
+	end
+	return nil
+end
+
 -- A macro name for a spell that no macro uses yet, or nil.
 local function FreeName(spell)
 	local plain, rank = Chains.SplitSpell(spell)
@@ -182,6 +259,23 @@ local function FreeName(spell)
 		if Compat.MacroBody(name) == nil then
 			return name
 		end
+	end
+	return nil
+end
+
+-- Makes the macro for a spell under a name that shows its label; when the game will not take
+-- that name, under the spell's own. Returns the name and the label, or nil when no macro could
+-- be made.
+local function Create(spell, body)
+	local label = Stack.Label(spell)
+	local own = Stack.Pick(spell).label == nil and ns.db.labels == "spell"
+	local name = not own and LabelName(label)
+	if name and Compat.CreateMacro(name, body) then
+		return name, label
+	end
+	name = FreeName(spell)
+	if name and Compat.CreateMacro(name, body) then
+		return name, label
 	end
 	return nil
 end
@@ -245,8 +339,24 @@ function Stack.Apply(relinkOnly, only)
 			elseif not want and why == "long" then
 				result.long = result.long + 1
 			elseif want and Stack.Untouched(e.made) then
+				local changed = false
 				if want ~= rec.body and Compat.EditMacro(e.made, want) then
 					rec.body = want
+					changed = true
+				end
+				-- The label changed: the macro gets the name that shows it.
+				local label = Stack.Label(e.name)
+				if not rec.adopted and label ~= rec.label then
+					local name = LabelName(label)
+					if name and Compat.RenameMacro(e.made, name, rec.body) then
+						ns.char.made[e.made] = nil
+						ns.char.made[name] = rec
+						e.made = name
+						changed = true
+					end
+					rec.label = label -- also when the game refused: not asked again until it changes
+				end
+				if changed then
 					result.changed = result.changed + 1
 				end
 				if not relinkOnly then
@@ -258,9 +368,17 @@ function Stack.Apply(relinkOnly, only)
 				end
 			end
 		elseif want and not relinkOnly and next(e.slots) then
-			local name = Compat.FreeMacros() > 0 and FreeName(e.name)
-			if name and Compat.CreateMacro(name, want) then
-				rec = { spell = e.name, id = e.id, kind = e.kind, body = want, slots = {} }
+			local name, label
+			if Compat.FreeMacros() > 0 then
+				name, label = Create(e.name, want)
+				if not name then
+					name = FreeName(e.name)
+					name = name and Compat.CreateMacro(name, want) and name or nil
+				end
+			end
+			if name then
+				rec = { spell = e.name, id = e.id, kind = e.kind, body = want, slots = {},
+					label = label or Stack.Label(e.name) }
 				ns.char.made[name] = rec
 				for slot, id in pairs(e.slots) do
 					if Compat.PutMacro(slot, name) then
@@ -352,9 +470,9 @@ function Stack.Adoptable()
 		if facts and not taken[Chains.SpellText(facts.name, parsed.rank)] then
 			parsed.spell = facts.name
 			local listed = Chains.SpellText(facts.name, parsed.rank)
-			local chain = { kind = parsed.kind, steps = parsed.steps }
+			local chain = { kind = parsed.kind, steps = parsed.steps, dead = parsed.dead }
 			local body = Chains.Build({ spell = parsed.spell, rank = parsed.rank, chain = chain,
-				stop = parsed.stop, attack = parsed.attack, noTip = parsed.noTip })
+				stop = parsed.stop, attack = parsed.attack, noTip = parsed.noTip, bareTip = parsed.bareTip })
 			if Chains.Normal(body) == Chains.Normal(macro.body) then
 				out[#out + 1] = { name = macro.name, body = macro.body, parsed = parsed, kind = facts.kind,
 					id = facts.id, spell = listed, chain = Chains.Find(ns.db.chains, parsed.kind, parsed.steps) }
@@ -375,7 +493,7 @@ function Stack.Adopt(entry)
 	end
 	local p = entry.parsed
 	ns.char.spells[entry.spell] = { chain = key, stop = p.stop or nil, attack = p.attack or false,
-		noTip = p.noTip or nil }
+		noTip = p.noTip or nil, bareTip = p.bareTip or nil, dead = p.dead or nil }
 	ns.char.made[entry.name] = { spell = entry.spell, id = entry.id, kind = entry.kind, body = entry.body,
 		slots = {}, adopted = true }
 	-- Self-cast key and the like may make our text differ from theirs: bring it in line now.

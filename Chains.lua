@@ -1,6 +1,7 @@
 -- MacroStack: chains and macro text. Pure logic, no game calls.
 --
 -- A chain is a target order: { name = "..." or nil, kind = "harm" | "help" | "any", steps = { unit, ... } }.
+-- dead = true on a chain leaves "nodead" out (the dead count too).
 -- A step is a unit ("mouseover", "target", "targettarget", "focus", "focustarget", "pet", "player")
 -- or "plain" (no condition: what the game does with a bare spell).
 -- Build() writes the macro for a spell on a chain; Parse() reads a hand-written macro back.
@@ -43,15 +44,18 @@ end
 Chains.ORDER = { "enemy", "friend", "hover", "focus", "self" }
 
 -- One condition for a unit on a chain of this kind ("[@mouseover,harm,nodead]"), or nil when the
--- step makes no sense there (yourself on an enemy chain).
-function Chains.Clause(kind, unit)
+-- step makes no sense there (yourself on an enemy chain). dead = true leaves "nodead" out.
+function Chains.Clause(kind, unit, dead)
 	if unit == "plain" then
 		return "[]"
 	end
 	if unit == "player" then
 		return kind ~= "harm" and "[@player]" or nil
 	end
-	local test = kind == "harm" and "harm,nodead" or kind == "help" and "help,nodead" or "exists,nodead"
+	local test = kind == "harm" and "harm" or kind == "help" and "help" or "exists"
+	if not dead then
+		test = test .. ",nodead"
+	end
 	if unit == "target" then
 		return "[" .. test .. "]"
 	end
@@ -64,7 +68,7 @@ function Chains.Clauses(chain, skip)
 	local out = {}
 	for _, unit in ipairs(chain.steps or {}) do
 		if not (skip and skip[unit]) then
-			out[#out + 1] = Chains.Clause(chain.kind, unit)
+			out[#out + 1] = Chains.Clause(chain.kind, unit, chain.dead)
 		end
 	end
 	return table.concat(out)
@@ -124,13 +128,16 @@ end
 
 -- The whole macro for a spec:
 --   { spell = "Earth Shock", rank = nil or "Rank 3", chain = chain, stop = bool, attack = bool,
---     noTip = bool, selfMod = "alt" | "shift" | "ctrl" | nil,
+--     noTip = bool (no #showtooltip line), bareTip = bool (#showtooltip without the spell),
+--     selfMod = "alt" | "shift" | "ctrl" | nil,
 --     pair = nil or { spell = , rank = , chain = } }
 -- Returns the text and its length in bytes.
 function Chains.Build(spec)
 	local lines = {}
 	if not spec.noTip then
-		lines[#lines + 1] = "#showtooltip"
+		-- Naming the spell keeps the icon and tooltip when nobody fits the chain right now.
+		-- A pair always has a spell to cast, so the game picks the tooltip of the one it would use.
+		lines[#lines + 1] = (spec.bareTip or spec.pair) and "#showtooltip" or "#showtooltip " .. spec.spell
 	end
 	if spec.stop then
 		lines[#lines + 1] = "/stopcasting"
@@ -140,6 +147,11 @@ function Chains.Build(spec)
 	end
 	lines[#lines + 1] = Chains.CastLine(spec)
 	local body = table.concat(lines, "\n")
+	if #body > Chains.MAX_BODY and not spec.noTip and not spec.bareTip then
+		-- Too long with the spell named: the bare line is shorter.
+		lines[1] = "#showtooltip"
+		body = table.concat(lines, "\n")
+	end
 	return body, #body
 end
 
@@ -156,8 +168,9 @@ function Chains.Normal(body)
 	return table.concat(out, "\n")
 end
 
--- Reads one "[...]" group: returns the step and its kind ("harm", "help", "any", or nil for
--- yourself and plain, which fit every kind). Nil when the group holds anything a chain cannot say.
+-- Reads one "[...]" group: returns the step, its kind and whether it says "nodead". The kind is
+-- "harm", "help", "any", or nil for yourself and plain, which fit every kind. Nil when the group
+-- holds anything a chain cannot say.
 local function ReadGroup(group)
 	local unit, harm, help, exists, nodead
 	for token in (group .. ","):gmatch("%s*(.-)%s*,") do
@@ -192,7 +205,7 @@ local function ReadGroup(group)
 	if not IS_UNIT[unit] or unit == "plain" or unit == "player" then
 		return nil
 	end
-	return unit, harm and "harm" or help and "help" or "any"
+	return unit, harm and "harm" or help and "help" or "any", nodead == true
 end
 
 -- Reads a hand-written macro. Returns { spell, rank, kind, steps, stop, attack, noTip } when it is
@@ -208,6 +221,10 @@ function Chains.Parse(body)
 		local low = line:lower()
 		if low == "#showtooltip" or low == "#show" then
 			out.noTip = nil
+			out.bareTip = true
+		elseif low:match("^#showtooltip%s") then
+			out.noTip = nil
+			out.tipSpell = line:gsub("^%S+%s+", "")
 		elseif low == "/stopcasting" then
 			out.stop = true
 		elseif low:match("^/startattack") then
@@ -230,15 +247,17 @@ function Chains.Parse(body)
 		if not group then
 			break
 		end
-		local unit, kind = ReadGroup(group)
+		local unit, kind, nodead = ReadGroup(group)
 		if not unit then
 			return nil
 		end
 		if kind then
-			if out.kind and out.kind ~= kind then
+			-- Every condition must be of one kind, and all or none of them skip the dead.
+			if (out.kind and out.kind ~= kind) or (out.kind and out.dead ~= (not nodead)) then
 				return nil
 			end
 			out.kind = kind
+			out.dead = not nodead
 		end
 		out.steps[#out.steps + 1] = unit
 		rest = after
@@ -247,12 +266,17 @@ function Chains.Parse(body)
 		return nil
 	end
 	out.kind = out.kind or "help" -- only yourself or plain: a friend chain says the same
+	out.dead = out.dead or nil
 	for _, unit in ipairs(out.steps) do
 		if unit == "player" and out.kind == "harm" then
 			return nil
 		end
 	end
 	out.spell, out.rank = Chains.SplitSpell(rest)
+	if out.tipSpell and out.tipSpell:lower() ~= out.spell:lower() then
+		return nil -- the tooltip of another spell: not something a chain writes
+	end
+	out.tipSpell = nil
 	return out
 end
 

@@ -168,6 +168,69 @@ local function List(page, opts)
 	return rows
 end
 
+-- ----------------------------------------------------------------- the label box
+
+local labelBox -- the small window that asks for a button label, made on first use
+
+-- Sets what the button of a spell's macro says ("" for nothing) and renames the macro.
+function Settings.SetLabel(spell, text)
+	text = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", "") or ""
+	Stack.SetPick(spell, "label", Chains.Cut(text, Chains.MAX_NAME))
+	Stack.Relink()
+	Stack.Changed()
+end
+
+-- Asks what the button of a spell's macro should say. Enter keeps it, Escape leaves it as it was.
+function Settings.AskLabel(e)
+	local C = Kit.COLORS
+	if not labelBox then
+		local f = CreateFrame("Frame", "MacroStackLabelBox", UIParent)
+		f:SetSize(300, 112)
+		f:SetPoint("CENTER", 0, 120)
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:EnableMouse(true)
+		Kit.Tex(f, C.bg or C.box):SetAllPoints()
+		Kit.Outline(f, C.gold)
+		f.title = Kit.Text(f, 12, C.gold)
+		f.title:SetPoint("TOPLEFT", 14, -12)
+		f.hint = Kit.Text(f, 10, C.dim)
+		f.hint:SetPoint("TOPLEFT", 14, -30)
+		f.hint:SetText(L["What the button says. Up to 16 letters. Empty: nothing."])
+		local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+		box:SetSize(264, 22)
+		box:SetPoint("TOPLEFT", 20, -48)
+		box:SetAutoFocus(true)
+		box:SetMaxBytes(Chains.MAX_NAME + 1)
+		f.box = box
+		local function Keep()
+			f:Hide()
+			if f.spell then
+				Settings.SetLabel(f.spell, box:GetText())
+			end
+		end
+		box:SetScript("OnEnterPressed", Keep)
+		box:SetScript("OnEscapePressed", function()
+			f:Hide()
+		end)
+		f.ok = Kit.FlatButton(f, L["Keep"], 90, Keep)
+		f.ok:SetPoint("BOTTOMRIGHT", -12, 10)
+		f.cancel = Kit.FlatButton(f, L["Cancel"], 90, function()
+			f:Hide()
+		end)
+		f.cancel:SetPoint("RIGHT", f.ok, "LEFT", -8, 0)
+		f:Hide()
+		labelBox = f
+	end
+	labelBox.spell = e.name
+	labelBox.title:SetText(Kit.EscapeText(e.name))
+	labelBox.box:SetText(Stack.Label(e.name))
+	labelBox:Show()
+	labelBox:Raise()
+	labelBox.box:SetFocus()
+	labelBox.box:HighlightText()
+	return labelBox
+end
+
 -- ----------------------------------------------------------------- the Bars page
 
 local scan = {} -- the last Stack.Scan(), shared by the page's three lists
@@ -207,7 +270,7 @@ local function StateText(e)
 end
 
 -- What the chain menu of a spell holds, as data (the game's menu is drawn from it):
--- { { kind = "title" | "radio" | "check" | "divider" | "sub", text, get, set, items }, ... }
+-- { { kind = "title" | "radio" | "check" | "divider" | "sub" | "button", text, get, set, run, items }, ... }
 function Settings.SpellMenu(e)
 	local function Changed()
 		Stack.Relink()
@@ -225,6 +288,57 @@ function Settings.SpellMenu(e)
 			Stack.SetPick(e.name, "chain", key)
 			Changed()
 		end }
+	end
+	-- What this spell's macro checks, each one on as its chain has it and free to take out.
+	local chain = ns.db.chains[Stack.ChainKey(e.name, e.kind)]
+	if chain then
+		local inChain = {}
+		for _, unit in ipairs(chain.steps) do
+			inChain[unit] = true
+		end
+		-- A set of units kept on a pick ("skip" or "add"), flipped for one unit.
+		local function Flip(field, unit)
+			local set = {}
+			for k, v in pairs(Stack.Pick(e.name)[field] or {}) do
+				set[k] = v
+			end
+			set[unit] = not set[unit] or nil
+			Stack.SetPick(e.name, field, next(set) and set or nil)
+			Changed()
+		end
+		items[#items + 1] = { kind = "divider" }
+		items[#items + 1] = { kind = "title", text = L["Casts on, in this order"] }
+		for _, unit in ipairs(Chains.UNITS) do
+			if not (unit == "player" and chain.kind == "harm") then
+				items[#items + 1] = { kind = "check", text = UNIT_NAMES[unit], unit = unit, get = function()
+					local pick = Stack.Pick(e.name)
+					if inChain[unit] then
+						return not (pick.skip and pick.skip[unit])
+					end
+					return pick.add ~= nil and pick.add[unit] == true
+				end, set = function()
+					Flip(inChain[unit] and "skip" or "add", unit)
+				end }
+			end
+		end
+		items[#items + 1] = { kind = "divider" }
+		if chain.kind ~= "any" then
+			items[#items + 1] = { kind = "check", flag = "kind",
+				text = chain.kind == "harm" and L["Only enemies"] or L["Only friends"], get = function()
+					return not Stack.Pick(e.name).anyone
+				end, set = function()
+					Stack.SetPick(e.name, "anyone", not Stack.Pick(e.name).anyone or nil)
+					Changed()
+				end }
+		end
+		if not chain.dead then
+			items[#items + 1] = { kind = "check", flag = "alive", text = L["Only the living"], get = function()
+				return not Stack.Pick(e.name).dead
+			end, set = function()
+				Stack.SetPick(e.name, "dead", not Stack.Pick(e.name).dead or nil)
+				Changed()
+			end }
+		end
 	end
 	items[#items + 1] = { kind = "divider" }
 	items[#items + 1] = { kind = "check", text = L["Stop casting first"], get = function()
@@ -249,6 +363,9 @@ function Settings.SpellMenu(e)
 			Changed()
 		end }
 	end
+	items[#items + 1] = { kind = "button", text = L["Label on the button..."], run = function()
+		Settings.AskLabel(e)
+	end }
 	-- One button for a friend and an enemy spell: the spells of the other kind on the bars.
 	local other = e.kind == "harm" and "help" or e.kind == "help" and "harm" or nil
 	local partners = other and Group(other) or {}
@@ -284,6 +401,8 @@ local function FillMenu(root, items)
 			root:CreateRadio(item.text, item.get, item.set)
 		elseif item.kind == "check" then
 			root:CreateCheckbox(item.text, item.get, item.set)
+		elseif item.kind == "button" then
+			root:CreateButton(item.text, item.run)
 		elseif item.kind == "sub" then
 			FillMenu(root:CreateButton(item.text), item.items)
 		end
@@ -648,6 +767,15 @@ local function BuildOptions(page)
 			Stack.Relink()
 		end)
 	page:Section(L["Bars"])
+	page:Dropdown(L["Label on new buttons"], L["A macro's name shows on its button. Each spell can have its own."],
+		function()
+			return { { "none", L["Nothing"] }, { "spell", L["The spell's name"] } }
+		end, function()
+			return ns.db.labels
+		end, function(v)
+			ns.db.labels = v
+			Stack.Relink()
+		end)
 	page:Toggle("autoConvert", L["Convert new spells on their own"],
 		L["A spell you put on your bars later gets its macro without pressing Apply."])
 	page:Check(L["Show the minimap button"], nil, function()
@@ -720,6 +848,11 @@ function Settings.Toggle()
 		win:Close()
 	else
 		Settings.lastResult = nil
+		-- Macros made by an older version are brought in line once a session.
+		if not Settings.relinked then
+			Settings.relinked = true
+			Stack.Relink()
+		end
 		Settings.Open()
 	end
 end

@@ -72,13 +72,37 @@ function Compat.Macros()
 	return out
 end
 
--- Makes a character macro. Returns true when the game took it.
+-- Makes a character macro. Returns true when the game took it under exactly this name (a name
+-- the game changed, such as one of spaces it trimmed, is deleted again and counts as not taken).
 function Compat.CreateMacro(name, body)
 	if type(CreateMacro) ~= "function" then
 		return false
 	end
 	local ok, index = pcall(CreateMacro, name, QUESTION_MARK, body, true)
-	return ok and index ~= nil
+	if not ok or index == nil then
+		return false
+	end
+	if Compat.MacroBody(name) ~= body then
+		pcall(DeleteMacro, index)
+		return false
+	end
+	return true
+end
+
+-- Renames the macro called old, keeping its text. Returns true when it now goes by new.
+function Compat.RenameMacro(old, new, body)
+	if type(EditMacro) ~= "function" then
+		return false
+	end
+	local ok, index = pcall(EditMacro, old, new, nil, body)
+	if not ok then
+		return false
+	end
+	if Compat.MacroBody(new) ~= body then
+		pcall(EditMacro, index, old, nil, body) -- the game did not keep the name: back to the old one
+		return false
+	end
+	return true
 end
 
 -- Rewrites the text of the macro with this name. Returns true when the game took it.

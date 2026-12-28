@@ -51,6 +51,7 @@ local DEFAULTS = {
 	helpChain = "friend", -- and new helpful ones
 	selfMod = "none", -- "alt", "shift" or "ctrl": hold it to cast friend chains on yourself
 	attack = false, -- new harmful spells also start your attack
+	labels = "none", -- what a new macro's button says: "none" (nothing) or "spell" (the spell's name)
 	autoConvert = false, -- spells put on the bars later get their macro on their own
 	minimapHide = false,
 }
@@ -58,9 +59,13 @@ ns.DEFAULTS = DEFAULTS
 
 -- Per character (bars and character macros are the character's own):
 --   spells[spell as listed] = { chain = key or "none", stop = bool, attack = bool,
---                               pair = spell as listed, noTip = bool }
+--                               pair = spell as listed, noTip = bool, bareTip = bool,
+--                               label = text on the button ("" for none; nil: the setting),
+--                               skip = { [unit] = true } chain steps this spell leaves out,
+--                               add = { [unit] = true } steps it adds, dead = bool (the dead
+--                               count too), anyone = bool (friend or enemy is not asked) }
 --     (as listed: the name, with "(Rank 3)" behind it for an older rank kept on the bar)
---   made[macro name] = { spell = as listed, id = spellID, kind = , body = text last written,
+--   made[macro name] = { spell = as listed, id = spellID, kind = , body = text last written, label = text ("" none),
 --                        slots = { [slot] = spellID that was there }, adopted = bool }
 --   applied = true once Apply ran (auto convert waits for that)
 

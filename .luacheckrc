@@ -33,6 +33,7 @@ read_globals = {
 	"PlaceAction",
 	"SecureCmdOptionParse",
 	"UIErrorsFrame",
+	"UIParent",
 	"UnitName",
 }
 

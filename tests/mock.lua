@@ -256,15 +256,32 @@ local function Install(state)
 		assert(#list < (perCharacter and (state.maxMacros or 18) or 120), "no free macro slot")
 		assert(#name <= 16, "macro name too long")
 		assert(#body <= 255, "macro too long")
+		-- state.trimNames: a client that does not keep a name made of spaces.
+		if state.trimNames and not name:find("%S") then
+			name = ""
+		end
 		list[#list + 1] = { name = name, body = body }
-		return #list
+		return #list + (perCharacter and 120 or 0)
 	end
-	_G.EditMacro = function(which, _, _, body)
+	_G.EditMacro = function(which, name, _, body)
 		local list, i = FindMacro(which)
 		assert(list and list[i], "no such macro")
 		assert(not state.combat, "macro changed in combat")
 		list[i].body = body
-		return i
+		if name and name ~= list[i].name then
+			assert(#name <= 16, "macro name too long")
+			if state.trimNames and not name:find("%S") then
+				name = ""
+			end
+			-- Buttons hold the macro itself, so they follow its new name.
+			for _, action in pairs(state.slots) do
+				if action[1] == "macro" and action[2] == list[i].name then
+					action[2] = name
+				end
+			end
+			list[i].name = name
+		end
+		return i + (list == state.macros and 120 or 0)
 	end
 	_G.DeleteMacro = function(which)
 		local list, i = FindMacro(which)
