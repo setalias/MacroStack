@@ -37,6 +37,11 @@ function Compat.FreeMacros()
 	return math.max(0, max - used)
 end
 
+-- A macro's text as the game hands it back, without the line break the game adds at the end.
+local function Text(body)
+	return ((ns.String(body) or ""):gsub("[\r\n]+$", ""))
+end
+
 -- The index of the character macro with exactly this name, or nil. Looked up one by one: asking
 -- the game by name can miss a name it reads differently (one made of spaces).
 function Compat.FindMacro(name)
@@ -48,7 +53,7 @@ function Compat.FindMacro(name)
 	for i = maxAccount + 1, maxAccount + character do
 		local ok, found, _, body = pcall(GetMacroInfo, i)
 		if ok and not ns.IsSecret(found) and found == name then
-			return i, ns.String(body) or ""
+			return i, Text(body)
 		end
 	end
 	-- Not found by walking the list: ask the game by name.
@@ -58,7 +63,7 @@ function Compat.FindMacro(name)
 		if index > maxAccount then
 			local got, found, _, body = pcall(GetMacroInfo, index)
 			if got and not ns.IsSecret(found) and found == name then
-				return index, ns.String(body) or ""
+				return index, Text(body)
 			end
 		end
 	end
@@ -114,7 +119,7 @@ function Compat.Macros()
 	local function Add(index)
 		local ok, name, _, body = pcall(GetMacroInfo, index)
 		if ok and ns.String(name) then
-			out[#out + 1] = { name = name, body = ns.String(body) or "" }
+			out[#out + 1] = { name = name, body = Text(body) }
 		end
 	end
 	for i = 1, account do
@@ -161,7 +166,7 @@ function Compat.RenameMacro(old, new, body)
 	local _, character = Compat.MacroCounts()
 	for i = maxAccount + 1, maxAccount + character do
 		local ok, found, _, text = pcall(GetMacroInfo, i)
-		if ok and type(found) == "string" and not ns.IsSecret(found) and ns.String(text) == body
+		if ok and type(found) == "string" and not ns.IsSecret(found) and Text(text) == body
 			and not found:find("%S") then
 			pcall(EditMacro, i, old, nil, body)
 			break

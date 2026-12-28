@@ -248,7 +248,7 @@ local function Install(state)
 		local list, i = FindMacro(which)
 		local m = list and list[i]
 		if m then
-			return m.name, 134400, m.body
+			return m.name, 134400, m.body .. "\n" -- the game adds a line break at the end
 		end
 	end
 	_G.CreateMacro = function(name, _, body, perCharacter)
