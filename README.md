@@ -1,6 +1,7 @@
 # MacroStack
 
-**Every spell on your bars finds its own target.** Pick a target order once, press Make macro, and your spells become macros in the same slots. No macro writing, no moving buttons, one click to undo.
+**Stop retyping the same mouseover macro for every spell.**
+MacroStack turns the spells on your bars into smart macros. The common patterns are built in, and you can change who any spell casts on.
 
 Built for **WoW: Forever**.
 
@@ -8,28 +9,27 @@ Languages: English, Deutsch, Français, Español.
 
 ## Features
 
-*   **Target orders.** Set once who a spell casts on: mouseover, target, target of target.
-*   **Same buttons.** Each spell becomes a macro in its own slot. Keybinds stay.
-*   **Linked.** Change a target order and every macro on it is rewritten.
-*   **Take over.** Brings in the macros you already wrote by hand.
-*   **Two in one.** A support spell and an offensive spell on one button.
-*   **Your call.** Select the targets and checks for any one spell.
-*   **Labels.** Buttons stay clean, or say what you type.
-*   **Extras.** Stop casting first, start attack, hold a key to cast on yourself.
-*   **Ranks.** Best rank by default. An older rank on your bar keeps its rank.
-*   **Try it.** See who a spell would cast on right now.
-*   **Safe.** Never touches a macro it didn't make. Nothing changes in a fight.
+*   **Target orders.** Mouseover, target, target of target. Set once, use anywhere.
+*   **Same slot.** Same button, same keybind, same icon and tooltip.
+*   **Per spell.** Click a spell to add, drop or reorder who it casts on.
+*   **Live preview.** See the finished macro and who it would hit right now.
+*   **Linked.** Change a target order and every macro on it updates.
+*   **Help or harm.** One button: Cure a friend, Purge an enemy.
+*   **Clean buttons.** No macro name on the button, or your own text.
+*   **Take over.** Brings in mouseover macros you already wrote.
+*   **Extras.** Self-cast key, stop casting, start attack, fixed ranks.
+*   **Safe.** Real macros, one click to remove, nothing changes in combat.
 
 ## Getting started
 
-1.  Type `/ms`.
-2.  Click a spell to change who it casts on. Its card shows the finished macro.
-3.  Press Make macro on a spell, or Make all macros. Remove macro puts a spell back.
+1.  Type `/ms` to open MacroStack.
+2.  Click a spell to check who it casts on.
+3.  Press Make macro, or Make all macros.
 
 Settings: `/ms`, or left-click the minimap button.
 
 ## Commands
 
 *   `/ms` opens or closes MacroStack
-*   `/ms apply` turns the spells on your bars into macros
+*   `/ms apply` makes a macro for every spell on your bars
 *   `/ms undo` removes MacroStack's macros and puts every spell back
