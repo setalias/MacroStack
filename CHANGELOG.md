@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Click a spell and its card opens: targets in order with arrows, the checks, the button text and the finished macro.
 - Each spell can have its own target order.
