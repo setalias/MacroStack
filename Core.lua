@@ -138,8 +138,8 @@ end)
 function ns.Help()
 	return {
 		L["/ms - open or close MacroStack"],
-		L["/ms apply - turn every spell on your bars into a macro"],
-		L["/ms undo - put every spell back and delete MacroStack's macros"],
+		L["/ms apply - make a macro for every spell on your bars"],
+		L["/ms undo - remove MacroStack's macros and put every spell back"],
 	}
 end
 
@@ -159,13 +159,13 @@ function ns.Report(result, reason)
 		parts[#parts + 1] = L["%d updated"]:format(result.changed)
 	end
 	if result.restored > 0 then
-		parts[#parts + 1] = L["%d put back"]:format(result.restored)
+		parts[#parts + 1] = L["%d removed"]:format(result.restored)
 	end
 	if result.full > 0 then
-		parts[#parts + 1] = L["%d left alone: no free macro slots"]:format(result.full)
+		parts[#parts + 1] = L["%d not changed: no free macro slots"]:format(result.full)
 	end
 	if result.long > 0 then
-		parts[#parts + 1] = L["%d left alone: macro too long"]:format(result.long)
+		parts[#parts + 1] = L["%d not changed: macro too long"]:format(result.long)
 	end
 	if #parts == 0 then
 		return L["Nothing to do."]

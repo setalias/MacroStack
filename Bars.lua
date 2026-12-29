@@ -209,7 +209,7 @@ end
 function Bars.Summary(e)
 	local steps = Stack.Steps(e.name, e.kind)
 	if #steps == 0 then
-		return L["Left as it is: a plain spell."]
+		return L["Not changed: a plain spell."]
 	end
 	local out = {}
 	for i, unit in ipairs(steps) do
@@ -243,13 +243,13 @@ function Bars.StateText(e)
 			return L["changed by hand"]
 		end
 		if next(e.slots) then
-			return L["press Apply"] -- its macro exists, but a plain copy of the spell is on the bars too
+			return L["no macro yet"] -- its macro exists, but a plain copy of the spell is on the bars too
 		end
 		return L["macro"]
 	end
 	local body, why = Stack.Body(e.name, e.kind)
 	if body then
-		return L["press Apply"]
+		return L["no macro yet"]
 	end
 	return why == "long" and L["too long"] or ""
 end
@@ -406,7 +406,7 @@ end
 -- The card's checkboxes: { key, text(e), shown(e, chain), get(e), set(e) }.
 local FLAGS = {
 	{ "kind", function(_, chain)
-		return chain.kind == "harm" and L["Only enemies"] or L["Only friends"]
+		return chain.kind == "harm" and L["Only hostile targets"] or L["Only friendly targets"]
 	end, function(_, chain)
 		return chain.kind ~= "any"
 	end, function(e)
@@ -415,7 +415,7 @@ local FLAGS = {
 		Stack.SetPick(e.name, "anyone", not Stack.Pick(e.name).anyone or nil)
 	end },
 	{ "alive", function()
-		return L["Only the living"]
+		return L["Skip dead targets"]
 	end, function(_, chain)
 		return not chain.dead
 	end, function(e)
@@ -459,9 +459,9 @@ local function NowText(e)
 	end
 	local who = Compat.Pick(Chains.Clauses(chain))
 	if who then
-		return L["Right now it would pick %s."]:format(Kit.EscapeText(who))
+		return L["Right now it would cast on %s."]:format(Kit.EscapeText(who))
 	end
-	return L["Right now it would pick nobody. Point at or target someone to try it."]
+	return L["Right now it would cast on nobody. Mouse over or target someone to try it."]
 end
 
 -- Builds the card (once). It shows the spell in card.data; card.height is how tall it is.
@@ -481,7 +481,7 @@ local function BuildCard(page)
 	card.title:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 10, -1)
 	card.state = Kit.Text(card, 10, C.dim)
 	card.state:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
-	card.act = Kit.PrimaryButton(card, "", 90, function()
+	card.act = Kit.PrimaryButton(card, "", 120, function()
 		if card.data then
 			Act(card.data)
 		end
@@ -496,7 +496,7 @@ local function BuildCard(page)
 	-- Left column: the chain and the targets in order.
 	card.orderHead = Kit.Text(card, 11, C.gold)
 	card.orderHead:SetPoint("TOPLEFT", CARD_PAD, -58)
-	card.orderHead:SetText(L["Casts on, in this order"])
+	card.orderHead:SetText(L["Who it casts on, first match wins"])
 	card.chain = Kit.FlatButton(card, "", 250, function()
 		if card.data then
 			ChainMenu(card.chain, card.data)
@@ -519,7 +519,7 @@ local function BuildCard(page)
 	})
 	card.steps:SetPoint("TOPLEFT", CARD_PAD, -110)
 	card.steps:SetWidth(260)
-	card.back = Kit.TextLink(card, L["Back to the chain's order"], function()
+	card.back = Kit.TextLink(card, L["Use the standard order"], function()
 		if card.data then
 			Stack.SetSteps(card.data.name, card.data.kind, nil)
 			Changed()
@@ -584,8 +584,8 @@ local function BuildCard(page)
 		local key = Stack.ChainKey(e.name, e.kind)
 		local chain = ns.db.chains[key]
 		local own = Stack.Pick(e.name).steps ~= nil
-		self.chain.label:SetText(L["Chain: %s"]:format(Kit.EscapeText(S().ChainName(key)))
-			.. (own and (" (" .. L["own order"] .. ")") or ""))
+		self.chain.label:SetText(L["Target order: %s"]:format(Kit.EscapeText(S().ChainName(key)))
+			.. (own and (" (" .. L["custom"] .. ")") or ""))
 		self.steps:SetShown(chain ~= nil)
 		if chain then
 			self.steps.Refresh()
@@ -615,7 +615,7 @@ local function BuildCard(page)
 			end
 		end
 		local label = Stack.Label(e.name)
-		self.label.label:SetText(L["Button text: %s"]:format(label == "" and L["none"] or Kit.EscapeText(label)))
+		self.label.label:SetText(L["Text on the button: %s"]:format(label == "" and L["none"] or Kit.EscapeText(label)))
 		self.label:ClearAllPoints()
 		self.label:SetPoint("TOPLEFT", col, -(right + 6))
 		right = right + 38
@@ -624,7 +624,8 @@ local function BuildCard(page)
 		self.pair:SetShown(canPair)
 		if canPair then
 			local with = Stack.Pick(e.name).pair
-			self.pair.label:SetText((e.kind == "harm" and L["On a friend, cast"] or L["On an enemy, cast"]) .. ": "
+			local lead = e.kind == "harm" and L["On a friendly target, cast"] or L["On a hostile target, cast"]
+			self.pair.label:SetText(lead .. ": "
 				.. (with and Kit.EscapeText(with) or L["Nothing"]))
 			self.pair:ClearAllPoints()
 			self.pair:SetPoint("TOPLEFT", col, -right)
@@ -640,7 +641,7 @@ local function BuildCard(page)
 			body, length = Chains.Build(spec)
 		end
 		self.macro:SetWidth(math.max(120, width - 2 * CARD_PAD - 20))
-		self.macro:SetText(spec and Kit.EscapeText(body) or L["Left as it is: a plain spell."])
+		self.macro:SetText(spec and Kit.EscapeText(body) or L["Not changed: a plain spell."])
 		self.macro:ClearAllPoints()
 		self.macro:SetPoint("TOPLEFT", CARD_PAD, -(y + 18))
 		local tall = self.macro:GetStringHeight()
@@ -654,7 +655,7 @@ local function BuildCard(page)
 		self.now:SetPoint("TOPLEFT", CARD_PAD, -(y + 14))
 		y = y + 14
 		local can = Stack.Body(e.name, e.kind) ~= nil
-		self.act.label:SetText(IsMacro(e) and L["Undo"] or L["Apply"])
+		self.act.label:SetText(IsMacro(e) and L["Remove macro"] or L["Make macro"])
 		self.act:SetShown(IsMacro(e) or can)
 		self.height = y + 14 + CARD_PAD
 		self:SetHeight(self.height)
@@ -687,7 +688,7 @@ end
 -- ----------------------------------------------------------------- the list view
 
 local ROW_H = 36
-local ACT_W = 70
+local ACT_W = 116
 
 -- One group of spells: a row each (icon, name, targets in words, state, Apply or Undo), the
 -- card under the one that is open. Returns the row frames.
@@ -753,7 +754,7 @@ local function SpellList(page, kind, card)
 				r.note:SetText(Bars.StateText(e))
 				r.mark:SetShown(IsMacro(e))
 				r.glow:SetShown(Bars.selected == e.name)
-				r.act.label:SetText(IsMacro(e) and L["Undo"] or L["Apply"])
+				r.act.label:SetText(IsMacro(e) and L["Remove macro"] or L["Make macro"])
 				r.act:SetShown(IsMacro(e) or Stack.Body(e.name, e.kind) ~= nil)
 			end
 			for i = #data + 1, #rows do
@@ -764,7 +765,7 @@ local function SpellList(page, kind, card)
 		place = function(y, width)
 			for i = 1, #data do
 				local r = rows[i]
-				local room = math.max(80, width - ACT_W - 150)
+				local room = math.max(80, width - ACT_W - 130)
 				r.name:SetWidth(room)
 				r.summary:SetWidth(room)
 				r:ClearAllPoints()
@@ -1026,8 +1027,8 @@ function Bars.Build(page)
 		end,
 	})
 	Bars.buttons = page:Buttons({
-		{ L["Apply all"], 120, Bars.ApplyAll },
-		{ L["Undo all"], 120, function()
+		{ L["Make all macros"], 160, Bars.ApplyAll },
+		{ L["Remove all macros"], 160, function()
 			Bars.preview = nil
 			S().lastResult = ns.Report(Stack.Undo())
 			S().Refresh()
@@ -1036,7 +1037,7 @@ function Bars.Build(page)
 	-- The look before "Apply all": which spells change, then yes or no.
 	local ask = page:Text("", 12, Kit.COLORS.text)
 	local answer = page:Buttons({
-		{ L["Apply"], 120, function()
+		{ L["Make macro"], 150, function()
 			Bars.Confirm(true)
 		end },
 		{ L["Cancel"], 120, function()
@@ -1053,7 +1054,7 @@ function Bars.Build(page)
 		if names then
 			ask.fs:SetText(L["%d spells become macros in their own slots:"]:format(#names) .. " |cffffffff"
 				.. Kit.EscapeText(table.concat(names, ", ")) .. "|r")
-			answer.buttons[1].label:SetText(L["Apply %d"]:format(#names))
+			answer.buttons[1].label:SetText(L["Make %d macros"]:format(#names))
 		end
 	end
 	ask.place = function(y, width)
@@ -1072,7 +1073,7 @@ function Bars.Build(page)
 	Bars.filterItem = Choice(page, {
 		{ "all", L["All"], 80 },
 		{ "made", L["Macros"], 90 },
-		{ "todo", L["Not yet"], 90 },
+		{ "todo", L["No macro"], 90 },
 	}, function()
 		return Bars.filter
 	end, function(v)
@@ -1119,6 +1120,6 @@ function Bars.Build(page)
 	Bars.harmRows = SpellList(page, "harm", card)
 	Heading(L["Support spells"])
 	Bars.helpRows = SpellList(page, "help", card)
-	Heading(L["Other spells"], L["left alone unless you pick a chain"])
+	Heading(L["Other spells"], L["not changed unless you pick a target order"])
 	Bars.otherRows = SpellList(page, "other", card)
 end

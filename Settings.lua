@@ -23,35 +23,35 @@ ns.Settings = Settings
 local UNIT_NAMES = {
 	mouseover = L["Mouseover"],
 	target = L["Target"],
-	targettarget = L["Target's target"],
+	targettarget = L["Target of target"],
 	focus = L["Focus"],
-	focustarget = L["Focus's target"],
+	focustarget = L["Target of focus"],
 	pet = L["Pet"],
-	player = L["Myself"],
-	plain = L["Whatever the game picks"],
+	player = L["Self"],
+	plain = L["Normal cast (no condition)"],
 }
 
 -- The starting chains' names (a chain the player named keeps its own).
 local CHAIN_NAMES = {
-	enemy = L["Enemy"],
-	friend = L["Friend"],
+	enemy = L["Offensive"],
+	friend = L["Support"],
 	hover = L["Mouseover"],
 	focus = L["Focus first"],
-	self = L["Myself"],
+	self = L["Self"],
 }
 
 Settings.UNIT_NAMES = UNIT_NAMES
 
-local KIND_NAMES = { harm = L["Enemies"], help = L["Friends"], any = L["Anyone"] }
+local KIND_NAMES = { harm = L["Hostile targets"], help = L["Friendly targets"], any = L["Any target"] }
 
 -- A chain's name.
 function Settings.ChainName(key)
 	if key == "none" then
-		return L["Leave alone"]
+		return L["Don't change"]
 	end
 	local chain = ns.db.chains[key]
 	if not chain then
-		return L["Leave alone"]
+		return L["Don't change"]
 	end
 	if type(chain.name) == "string" and chain.name ~= "" then
 		return chain.name
@@ -73,7 +73,7 @@ end
 local function ChainChoices(withNone)
 	local list = {}
 	if withNone then
-		list[1] = { "none", L["Leave alone"] }
+		list[1] = { "none", L["Don't change"] }
 	end
 	for _, key in ipairs(Chains.Keys(ns.db.chains)) do
 		list[#list + 1] = { key, Settings.ChainName(key) }
@@ -208,7 +208,7 @@ function Settings.AskLabel(e)
 		f.title:SetPoint("TOPLEFT", 14, -12)
 		f.hint = Kit.Text(f, 10, C.dim)
 		f.hint:SetPoint("TOPLEFT", 14, -30)
-		f.hint:SetText(L["What the button says. Up to 16 letters. Empty: nothing."])
+		f.hint:SetText(L["The text on the button. Up to 16 letters. Empty: none."])
 		local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
 		box:SetSize(264, 22)
 		box:SetPoint("TOPLEFT", 20, -48)
@@ -272,9 +272,9 @@ local function ChainPreview()
 	local text = "|cffffffff/cast " .. clauses .. " " .. L["Spell"] .. "|r"
 	local who = Compat.Pick(clauses)
 	if who then
-		text = text .. "\n" .. L["Right now it would pick %s."]:format(Kit.EscapeText(who))
+		text = text .. "\n" .. L["Right now it would cast on %s."]:format(Kit.EscapeText(who))
 	else
-		text = text .. "\n" .. L["Right now it would pick nobody. Point at or target someone to try it."]
+		text = text .. "\n" .. L["Right now it would cast on nobody. Mouse over or target someone to try it."]
 	end
 	return text
 end
@@ -287,7 +287,7 @@ function Settings.NewChain()
 	for i, unit in ipairs(from and from.steps or { "mouseover", "target" }) do
 		steps[i] = unit
 	end
-	ns.db.chains[key] = { name = L["My chain"], kind = from and from.kind or "harm", steps = steps }
+	ns.db.chains[key] = { name = L["My target order"], kind = from and from.kind or "harm", steps = steps }
 	editing = key
 	Settings.Refresh()
 	return key
@@ -302,8 +302,8 @@ end
 
 -- The Chains page.
 local function BuildChains(page)
-	page:Section(L["Chain"])
-	page:Dropdown(L["Chain to change"], L["Every macro on a chain is rewritten when the chain changes."],
+	page:Section(L["Target order"])
+	page:Dropdown(L["Target order to change"], L["Change a target order and every macro that uses it is rewritten."],
 		function()
 			return ChainChoices(false)
 		end, function()
@@ -322,7 +322,7 @@ local function BuildChains(page)
 			Settings.Refresh()
 		end
 	end, 170, 24)
-	page:Dropdown(L["Casts on"], nil, function()
+	page:Dropdown(L["For"], nil, function()
 		return { { "harm", KIND_NAMES.harm }, { "help", KIND_NAMES.help }, { "any", KIND_NAMES.any } }
 	end, function()
 		local chain = Editing()
@@ -334,7 +334,7 @@ local function BuildChains(page)
 			ChainChanged()
 		end
 	end)
-	page:Section(L["Target order"], L["the first one that fits gets the spell"])
+	page:Section(L["Who it casts on"], L["first match wins"])
 	local steps = Bars.StepList(page.content, {
 		get = function()
 			local chain = Editing()
@@ -381,10 +381,10 @@ local function BuildChains(page)
 	end)
 	local delete
 	delete = page:Buttons({
-		{ L["New chain"], 120, function()
+		{ L["New target order"], 120, function()
 			Settings.NewChain()
 		end },
-		{ L["Delete chain"], 120, function()
+		{ L["Delete target order"], 120, function()
 			-- Two clicks within a few seconds, so one stray click cannot delete a chain.
 			local b = delete.buttons[2]
 			if not b.armed then
@@ -392,12 +392,12 @@ local function BuildChains(page)
 				b.label:SetText(L["Click again"])
 				C_Timer.After(3, function()
 					b.armed = nil
-					b.label:SetText(L["Delete chain"])
+					b.label:SetText(L["Delete target order"])
 				end)
 				return
 			end
 			b.armed = nil
-			b.label:SetText(L["Delete chain"])
+			b.label:SetText(L["Delete target order"])
 			Settings.DeleteChain()
 		end },
 	})
@@ -424,13 +424,13 @@ end
 
 -- The Macros page: hand-written macros that say what a chain says.
 local function BuildMacros(page)
-	page:Text(L["Macros you wrote that are one spell on a target order. Adopt one and it follows its chain from then on. MacroStack never deletes an adopted macro."]) -- luacheck: no max line length
+	page:Text(L["Macros you wrote that cast one spell on a target order. Take one over and it follows its target order from then on. MacroStack never deletes a macro it took over."]) -- luacheck: no max line length
 	local none = page:Text("", 12, Kit.COLORS.dim)
 	local list = {}
 	page:Add({
 		refresh = function()
 			list = Stack.Adoptable()
-			none.fs:SetText(#list == 0 and L["Nothing to adopt right now."] or "")
+			none.fs:SetText(#list == 0 and L["Nothing to take over right now."] or "")
 		end,
 		place = function(y)
 			return y
@@ -445,8 +445,8 @@ local function BuildMacros(page)
 			local facts = Compat.Spell(entry.id)
 			r.icon:SetTexture(facts and facts.icon or 134400)
 			r.name:SetText(Kit.EscapeText(entry.name))
-			r.note:SetText(entry.chain and Kit.EscapeText(Settings.ChainName(entry.chain)) or L["new chain"])
-			r.button.label:SetText(L["Adopt"])
+			r.note:SetText(entry.chain and Kit.EscapeText(Settings.ChainName(entry.chain)) or L["new target order"])
+			r.button.label:SetText(L["Take over"])
 		end,
 		click = function(r)
 			if r.data then
@@ -467,8 +467,8 @@ end
 
 -- The Options page.
 local function BuildOptions(page)
-	page:Section(L["Friend chains"])
-	page:Dropdown(L["Hold to cast on myself"], L["Friend chains pick you while this key is down."], function()
+	page:Section(L["Self-cast"])
+	page:Dropdown(L["Self-cast key"], L["Hold it and support spells cast on you."], function()
 		return { { "none", L["Nothing"] }, { "alt", "Alt" }, { "shift", "Shift" }, { "ctrl", "Ctrl" } }
 	end, function()
 		return ns.db.selfMod
@@ -491,8 +491,8 @@ local function BuildOptions(page)
 			ns.db.labels = v
 			Stack.Relink()
 		end)
-	page:Toggle("autoConvert", L["Convert new spells on their own"],
-		L["A spell you put on your bars later gets its macro without pressing Apply."])
+	page:Toggle("autoConvert", L["Make macros for new spells"],
+		L["A spell you put on your bars later gets its macro on its own."])
 	page:Check(L["Show the minimap button"], nil, function()
 		return not ns.db.minimapHide
 	end, function(v)
@@ -513,9 +513,10 @@ local PAGES = {
 	{ group = "MacroStack" },
 	{ key = "bars", label = L["Bars"], subtitle = L["Every spell on your bars finds its own target."],
 		build = Bars.Build, reset = false },
-	{ key = "chains", label = L["Chains"], subtitle = L["Who a spell goes to, in order."], build = BuildChains,
+	{ key = "chains", label = L["Target orders"], subtitle = L["Who a spell casts on, first match wins."],
+		build = BuildChains,
 		reset = false },
-	{ key = "macros", label = L["Your macros"], subtitle = L["Hand-written macros MacroStack can take over."],
+	{ key = "macros", label = L["Your macros"], subtitle = L["Macros you wrote that MacroStack can take over."],
 		build = BuildMacros, reset = false },
 	{ key = "options", label = L["Options"], subtitle = L["Small things."], build = BuildOptions },
 	{ key = "help", label = L["Commands"], subtitle = L["Every command."], build = BuildHelp, reset = false },
@@ -585,7 +586,7 @@ end
 local function FillTooltip(tooltip)
 	tooltip:AddLine("MacroStack")
 	tooltip:AddLine(L["Left-click: settings"], 0.7, 0.7, 0.7)
-	tooltip:AddLine(L["Right-click: Apply all"], 0.7, 0.7, 0.7)
+	tooltip:AddLine(L["Right-click: Make all macros"], 0.7, 0.7, 0.7)
 end
 
 -- Left-click opens or closes settings, right-click applies (the result shows on screen).

@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Click a spell and its card opens: targets in order with arrows, the checks, the button text and the finished macro.
+- Click a spell and its card opens: who it casts on in order, the checks, the text on the button and the finished macro.
+- Plainer words everywhere: target order, self-cast, Make macro and Remove macro.
 - Each spell can have its own target order.
 - Every row says who its spell goes to.
 - Find box, and a filter for macros and spells not converted yet.
