@@ -10,7 +10,6 @@
 - Drag a spell onto the window to open its card.
 - Three starting setups on first use.
 - Apply all shows which spells change before it does anything.
-- Undo on one spell works again (the game adds a line break to macro text).
 
 ## 0.1.0
 
