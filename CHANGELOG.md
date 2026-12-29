@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Menu rows no longer flicker under the mouse.
+
 ## 0.2.0
 
 - Click a spell and its card opens: who it casts on in order, the checks, the text on the button and the finished macro.
