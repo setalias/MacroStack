@@ -51,6 +51,7 @@ local DEFAULTS = {
 	helpChain = "friend", -- and new helpful ones
 	selfMod = "none", -- "alt", "shift" or "ctrl": hold it to cast friend chains on yourself
 	attack = false, -- new harmful spells also start your attack
+	seen = false, -- the window opened by itself once (the first time MacroStack ran on this account)
 	labels = "none", -- what a new macro's button says: "none" (nothing) or "spell" (the spell's name)
 	view = "list", -- the Bars page: "list" or "bars"
 	autoConvert = false, -- spells put on the bars later get their macro on their own
@@ -231,5 +232,34 @@ ns.On("PLAYER_LOGIN", function()
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))
 		end
+	end
+	ns.FirstOpen()
+end)
+
+-- The first time MacroStack runs on an account its window opens by itself, once, so a new
+-- player sees it is there. In a fight it waits for the end of it.
+function ns.FirstOpen()
+	if ns.db.seen then
+		return
+	end
+	C_Timer.After(3, function()
+		if ns.db.seen then
+			return
+		end
+		if ns.InCombat() then
+			ns.openAfterFight = true
+			return
+		end
+		ns.db.seen = true
+		if not ns.Settings.IsShown() then
+			ns.Settings.Toggle()
+		end
+	end)
+end
+
+ns.On("PLAYER_REGEN_ENABLED", function()
+	if ns.openAfterFight then
+		ns.openAfterFight = nil
+		ns.FirstOpen()
 	end
 end)

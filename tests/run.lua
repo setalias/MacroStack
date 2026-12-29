@@ -734,6 +734,24 @@ test("starter orders: three, and the two retired ones leave an untouched save", 
 	eq(ns.Settings.ChainName("self"), "Just me", "one the player named stays")
 end)
 
+test("first run: the window opens by itself, once, and not in a fight", function()
+	local state = Mock.DefaultState()
+	state.combat = true
+	local ns = Mock.Login(state)
+	Mock.RunTimers()
+	eq(ns.Settings.IsShown(), false, "not in a fight")
+	eq(ns.db.seen, false)
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	Mock.RunTimers()
+	eq(ns.Settings.IsShown(), true)
+	eq(ns.db.seen, true)
+	ns.Settings.Toggle()
+	ns.FirstOpen()
+	Mock.RunTimers()
+	eq(ns.Settings.IsShown(), false, "only once")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

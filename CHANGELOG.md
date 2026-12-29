@@ -4,6 +4,7 @@
 
 - Click a spell and its card opens: who it casts on in order, the checks, the text on the button and the finished macro.
 - Three starting target orders: Offensive, Support and Any target.
+- The window opens by itself the first time, so you see it is there.
 - Plainer words everywhere: target order, self-cast, Make macro and Remove macro.
 - Each spell can have its own target order.
 - Every row says who its spell goes to.
