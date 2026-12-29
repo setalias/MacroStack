@@ -35,13 +35,18 @@ function Chains.Defaults()
 		enemy = { kind = "harm", steps = { "mouseover", "target", "targettarget" } },
 		friend = { kind = "help", steps = { "mouseover", "target", "targettarget", "player" } },
 		hover = { kind = "any", steps = { "mouseover", "plain" } },
-		focus = { kind = "harm", steps = { "focus", "mouseover", "target" } },
-		self = { kind = "help", steps = { "player" } },
 	}
 end
 
 -- The order the starting chains are listed in; chains the player made follow by name.
-Chains.ORDER = { "enemy", "friend", "hover", "focus", "self" }
+Chains.ORDER = { "enemy", "friend", "hover" }
+
+-- Two starting chains of the first version, since taken out: dropped from a save that never
+-- changed them.
+Chains.RETIRED = {
+	focus = { kind = "harm", steps = { "focus", "mouseover", "target" } },
+	self = { kind = "help", steps = { "player" } },
+}
 
 -- One condition for a unit on a chain of this kind ("[@mouseover,harm,nodead]"), or nil when the
 -- step makes no sense there (yourself on an enemy chain). dead = true leaves "nodead" out.

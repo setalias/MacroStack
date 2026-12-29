@@ -719,6 +719,21 @@ test("per-spell picks from the old menu still count", function()
 	eq(ns.char.spells["Earth Shock"], nil, "the chain's own order keeps nothing")
 end)
 
+test("starter orders: three, and the two retired ones leave an untouched save", function()
+	local state = Mock.DefaultState()
+	state.savedDB = { version = 1, chains = {
+		enemy = { kind = "harm", steps = { "mouseover", "target", "targettarget" } },
+		friend = { kind = "help", steps = { "mouseover", "target", "targettarget", "player" } },
+		hover = { kind = "any", steps = { "mouseover", "plain" } },
+		focus = { kind = "harm", steps = { "focus", "mouseover", "target" } },
+		self = { kind = "help", steps = { "player" }, name = "Just me" },
+	} }
+	local ns = Login(state)
+	eq(table.concat(ns.Chains.Keys(ns.db.chains), ","), "enemy,friend,hover,self")
+	eq(ns.Settings.ChainName("hover"), "Any target")
+	eq(ns.Settings.ChainName("self"), "Just me", "one the player named stays")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

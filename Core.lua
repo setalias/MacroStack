@@ -111,6 +111,17 @@ function ns.InitDB()
 	db.version = ns.DB_VERSION
 	Fill(db, DEFAULTS)
 	CleanChains(db.chains)
+	-- The two starting chains that were taken out go, unless the player changed or named them.
+	if db.starters ~= 2 then
+		for key, old in pairs(ns.Chains.RETIRED) do
+			local chain = db.chains[key]
+			if chain and chain.name == nil and chain.kind == old.kind
+				and table.concat(chain.steps, ",") == table.concat(old.steps, ",") then
+				db.chains[key] = nil
+			end
+		end
+		db.starters = 2
+	end
 	MacroStackDB = db
 	ns.db = db
 	local char = type(MacroStackCharDB) == "table" and MacroStackCharDB or {}

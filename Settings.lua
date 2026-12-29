@@ -35,8 +35,8 @@ local UNIT_NAMES = {
 local CHAIN_NAMES = {
 	enemy = L["Offensive"],
 	friend = L["Support"],
-	hover = L["Mouseover"],
-	focus = L["Focus first"],
+	hover = L["Any target"],
+	focus = L["Focus first"], -- the two below are no starting orders any more; a save can still hold them
 	self = L["Self"],
 }
 
