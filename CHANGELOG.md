@@ -11,7 +11,7 @@
 - Find box, and a filter for macros and spells not converted yet.
 - See your bars as they are and click a button to change it.
 - Drag a spell onto the window to open its card.
-- Apply all shows which spells change before it does anything.
+- Make all macros shows which spells change before it does anything.
 
 ## 0.1.0
 
