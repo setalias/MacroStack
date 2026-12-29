@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Click a spell and its card opens: who it casts on in order, the checks, the text on the button and the finished macro.
 - Three starting target orders: Offensive, Support and Any target.
