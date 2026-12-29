@@ -223,10 +223,10 @@ local function IsMacro(e)
 	return e.made ~= nil and not next(e.slots)
 end
 
--- Drains half the colour from the icon of a spell that is no macro yet (all of it with full).
+-- Leaves a quarter of the colour in the icon of a spell that is no macro yet (none with full).
 local function Fade(icon, half, full)
 	if icon.SetDesaturation then
-		icon:SetDesaturation(full and 1 or half and 0.5 or 0)
+		icon:SetDesaturation(full and 1 or half and 0.75 or 0)
 	else
 		icon:SetDesaturated(full == true)
 	end
