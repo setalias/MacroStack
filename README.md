@@ -1,7 +1,7 @@
 # MacroStack
 
-**Stop retyping the same mouseover macro for every spell.**
-MacroStack turns the spells on your bars into smart macros, right where they sit. The usual patterns are built in. Don't like one? Change who the spell casts on in two clicks.
+**Easy macro creation and management.**
+MacroStack makes mouseover and targeting macros for the spells on your bars and keeps them up to date. No macro writing needed.
 
 Built for **WoW: Forever**.
 
@@ -9,21 +9,21 @@ Languages: English, Deutsch, Français, Español.
 
 ## Features
 
-*   **Target orders.** Mouseover, target, target of target. Set it once.
-*   **Nothing moves.** Same slot, same keybind, same icon and tooltip.
-*   **Your call.** Add, drop or reorder who any one spell casts on.
-*   **No guessing.** See the finished macro and who it would hit right now.
-*   **Linked.** Change a target order and every macro on it follows.
-*   **Help or harm.** One button: Cure a friend, Purge an enemy.
-*   **Clean buttons.** No macro name cluttering the button. Or type your own.
-*   **Take over.** Pulls in the mouseover macros you already wrote.
-*   **Extras.** Self-cast key, stop casting, start attack, fixed ranks.
-*   **Safe.** Real macros. One click puts a spell back. Nothing changes in combat.
+*   **Easy creation.** One click turns a spell on your bars into a macro.
+*   **Same place.** The macro keeps the spell's slot, keybind, icon and tooltip.
+*   **Target orders.** Mouseover, target, target of target, self. Ready to use.
+*   **Simple editing.** Select who each spell casts on, and in what order.
+*   **Live preview.** See the finished macro and who it would cast on right now.
+*   **Easy management.** Change a target order and every macro on it updates.
+*   **Help or harm.** One button casts on friends and enemies alike.
+*   **Clean buttons.** No macro name on the button, or your own text.
+*   **Your macros.** Takes over mouseover macros you already wrote.
+*   **Easy removal.** One click puts a spell back. Nothing changes in combat.
 
 ## Getting started
 
 1.  Type `/ms` to open MacroStack.
-2.  Click a spell to check who it casts on.
+2.  Click a spell to see who it casts on.
 3.  Press Make macro, or Make all macros.
 
 Settings: `/ms`, or left-click the minimap button.
