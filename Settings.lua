@@ -402,7 +402,7 @@ local function BuildChains(page)
 		end },
 	})
 	page:Section(L["New spells"])
-	page:Dropdown(L["Enemy spells start on"], nil, function()
+	page:Dropdown(L["Offensive spells start on"], nil, function()
 		return ChainChoices(true)
 	end, function()
 		return ns.db.chains[ns.db.harmChain] and ns.db.harmChain or "none"
@@ -410,7 +410,7 @@ local function BuildChains(page)
 		ns.db.harmChain = v
 		ChainChanged()
 	end)
-	page:Dropdown(L["Friendly spells start on"], nil, function()
+	page:Dropdown(L["Support spells start on"], nil, function()
 		return ChainChoices(true)
 	end, function()
 		return ns.db.chains[ns.db.helpChain] and ns.db.helpChain or "none"
@@ -476,8 +476,8 @@ local function BuildOptions(page)
 		ns.db.selfMod = v
 		Stack.Relink()
 	end)
-	page:Section(L["Enemy spells"])
-	page:Toggle("attack", L["Start attack"], L["Enemy spells also start your attack. Each spell can say otherwise."],
+	page:Section(L["Offensive spells"])
+	page:Toggle("attack", L["Start attack"], L["Offensive spells also start your attack. Each spell can say otherwise."],
 		function()
 			Stack.Relink()
 		end)

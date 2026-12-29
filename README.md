@@ -12,7 +12,7 @@ Languages: English, Deutsch, Français, Español.
 *   **Same buttons.** Each spell becomes a macro in its own slot. Keybinds stay.
 *   **Linked.** Change a chain and every macro on it is rewritten.
 *   **Adopt.** Takes over the macros you already wrote by hand.
-*   **Two in one.** A friend spell and an enemy spell on one button.
+*   **Two in one.** A support spell and an offensive spell on one button.
 *   **Your call.** Select the targets and checks for any one spell.
 *   **Labels.** Buttons stay clean, or say what you type.
 *   **Extras.** Stop casting first, start attack, hold a key to cast on yourself.

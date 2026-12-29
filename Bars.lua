@@ -1115,9 +1115,9 @@ function Bars.Build(page)
 			end,
 		})
 	end
-	Heading(L["Enemy spells"])
+	Heading(L["Offensive spells"])
 	Bars.harmRows = SpellList(page, "harm", card)
-	Heading(L["Friendly spells"])
+	Heading(L["Support spells"])
 	Bars.helpRows = SpellList(page, "help", card)
 	Heading(L["Other spells"], L["left alone unless you pick a chain"])
 	Bars.otherRows = SpellList(page, "other", card)
