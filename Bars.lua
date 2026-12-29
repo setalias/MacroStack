@@ -223,6 +223,15 @@ local function IsMacro(e)
 	return e.made ~= nil and not next(e.slots)
 end
 
+-- Drains half the colour from the icon of a spell that is no macro yet (all of it with full).
+local function Fade(icon, half, full)
+	if icon.SetDesaturation then
+		icon:SetDesaturation(full and 1 or half and 0.5 or 0)
+	else
+		icon:SetDesaturated(full == true)
+	end
+end
+
 -- The grey note beside a spell: what state its macro is in.
 function Bars.StateText(e)
 	if Stack.waiting[e.name] then
@@ -738,6 +747,7 @@ local function SpellList(page, kind, card)
 				local r = Row(i)
 				r.data = e
 				r.icon:SetTexture(e.icon)
+				Fade(r.icon, not IsMacro(e))
 				r.name:SetText(Kit.EscapeText(e.name))
 				r.summary:SetText(Bars.Summary(e))
 				r.note:SetText(Bars.StateText(e))
@@ -862,7 +872,7 @@ local function BarGrid(page, card)
 					b.data = open and e or false
 					b.icon:SetTexture(icon)
 					b.icon:SetShown(icon ~= nil)
-					b.icon:SetDesaturated(not open)
+					Fade(b.icon, open and not e.held[slot], not open)
 					b.icon:SetAlpha(open and 1 or 0.35)
 					b.mark:SetShown(open and e.held[slot] == true)
 					b.ring:SetShown(open and Bars.selected == e.name)
