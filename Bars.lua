@@ -1,5 +1,5 @@
 -- MacroStack's Bars page: the spells on your bars as a list or as the bars themselves, the card
--- that opens under the spell you click, the starting setups and the look before "Apply all".
+-- that opens under the spell you click, and the look before "Apply all".
 -- Also the ordered target list (Bars.StepList) the card and the Chains page share.
 
 local _, ns = ...
@@ -923,85 +923,6 @@ local function BarGrid(page, card)
 	return grid
 end
 
--- ----------------------------------------------------------------- starting setups
-
--- The starting setups: the enemy and the friend chain of each.
-Bars.PRESETS = {
-	heal = { enemy = { "target", "targettarget" }, friend = { "mouseover", "target", "targettarget", "player" } },
-	damage = { enemy = { "mouseover", "target", "targettarget" }, friend = { "mouseover", "target", "player" } },
-	simple = { enemy = { "mouseover", "target" }, friend = { "mouseover", "target", "player" } },
-}
-
--- Sets the two starting chains from a setup ("none": leave them) and stops asking.
-function Bars.Preset(key)
-	local preset = Bars.PRESETS[key]
-	if preset then
-		for name, steps in pairs(preset) do
-			local chain = ns.db.chains[name]
-			if not chain then
-				chain = { kind = name == "enemy" and "harm" or "help" }
-				ns.db.chains[name] = chain
-			end
-			chain.steps = { unpack(steps) }
-		end
-		Stack.Relink()
-	end
-	ns.db.preset = key
-	S().Refresh()
-end
-
--- The card a new player sees once: three starting setups.
-local function PresetCard(page)
-	local C = Kit.COLORS
-	local f = CreateFrame("Frame", nil, page.content)
-	Kit.Tex(f, C.box or C.row):SetAllPoints()
-	Kit.Outline(f, C.border or C.gold)
-	local head = Kit.Text(f, 13, C.gold)
-	head:SetPoint("TOPLEFT", 12, -10)
-	head:SetText(L["How do you play?"])
-	local text = Kit.Text(f, 11, C.dim)
-	text:SetPoint("TOPLEFT", 12, -30)
-	text:SetText(L["Sets who your spells go to first. Change it any time under Chains."])
-	local defs = {
-		{ "heal", L["Healer"], L["Friends: mouseover first. Enemies: your target, then its target."] },
-		{ "damage", L["Damage"], L["Enemies: mouseover, target, then your target's target."] },
-		{ "simple", L["Keep it simple"], L["Mouseover, then target. Nothing else."] },
-	}
-	f.buttons = {}
-	for i, def in ipairs(defs) do
-		local b = Kit.FlatButton(f, def[2], 130, function()
-			Bars.Preset(def[1])
-		end)
-		b:SetPoint("TOPLEFT", 12, -(52 + (i - 1) * 30))
-		local note = Kit.Text(f, 11, C.text)
-		note:SetPoint("LEFT", b, "RIGHT", 10, 0)
-		note:SetText(def[3])
-		f.buttons[i] = b
-	end
-	f.skip = Kit.TextLink(f, L["Not now"], function()
-		Bars.Preset("none")
-	end)
-	f.skip:SetPoint("TOPLEFT", 12, -(52 + #defs * 30 + 4))
-	local tall = 52 + #defs * 30 + 30
-	page:Add({
-		refresh = function()
-			f:SetShown(not ns.db.preset)
-		end,
-		place = function(y)
-			if ns.db.preset then
-				return y
-			end
-			f:ClearAllPoints()
-			f:SetPoint("TOPLEFT", 6, -(y + 6))
-			f:SetPoint("TOPRIGHT", -6, -(y + 6))
-			f:SetHeight(tall)
-			return y + tall + 12
-		end,
-	})
-	Bars.presetCard = f -- for tests
-	return f
-end
-
 -- ----------------------------------------------------------------- the page
 
 -- The spells "Apply all" would turn into macros right now.
@@ -1094,7 +1015,6 @@ function Bars.Build(page)
 			return y
 		end,
 	})
-	PresetCard(page)
 	Bars.buttons = page:Buttons({
 		{ L["Apply all"], 120, Bars.ApplyAll },
 		{ L["Undo all"], 120, function()

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## Unreleased
 
 - Click a spell and its card opens: targets in order with arrows, the checks, the button text and the finished macro.
 - Each spell can have its own target order.
@@ -8,7 +8,6 @@
 - Find box, and a filter for macros and spells not converted yet.
 - See your bars as they are and click a button to change it.
 - Drag a spell onto the window to open its card.
-- Three starting setups on first use.
 - Apply all shows which spells change before it does anything.
 
 ## 0.1.0

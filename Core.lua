@@ -53,7 +53,6 @@ local DEFAULTS = {
 	attack = false, -- new harmful spells also start your attack
 	labels = "none", -- what a new macro's button says: "none" (nothing) or "spell" (the spell's name)
 	view = "list", -- the Bars page: "list" or "bars"
-	preset = false, -- the starting setup picked on first use (false: not asked yet)
 	autoConvert = false, -- spells put on the bars later get their macro on their own
 	minimapHide = false,
 }

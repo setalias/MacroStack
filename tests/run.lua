@@ -531,9 +531,8 @@ end)
 
 -- ---------------------------------------------------------------- the Bars page
 
--- Opens the window on the Bars page, the first setup question answered.
+-- Opens the window on the Bars page.
 local function OpenBars(ns)
-	ns.db.preset = "none"
 	ns.Settings.Window():Open("bars")
 	return ns.Bars
 end
@@ -687,25 +686,6 @@ test("a spell dragged onto the window opens its card", function()
 	state.cursor = nil
 	eq(Bars.Drop(), false)
 	Bars.selected = nil
-end)
-
-test("first use: a starting setup sets the two chains, once", function()
-	local state = Mock.DefaultState()
-	local ns = Login(state)
-	ns.Settings.Window():Open("bars")
-	local Bars = ns.Bars
-	eq(Bars.presetCard:IsShown(), true)
-	Bars.presetCard.buttons[3]:GetScript("OnClick")(Bars.presetCard.buttons[3])
-	eq(ns.db.preset, "simple")
-	eq(table.concat(ns.db.chains.enemy.steps, ","), "mouseover,target")
-	eq(table.concat(ns.db.chains.friend.steps, ","), "mouseover,target,player")
-	eq(Bars.presetCard:IsShown(), false)
-	Bars.Preset("heal")
-	eq(table.concat(ns.db.chains.enemy.steps, ","), "target,targettarget")
-	ns.db.preset = false
-	Bars.presetCard.skip:GetScript("OnClick")(Bars.presetCard.skip)
-	eq(ns.db.preset, "none")
-	eq(table.concat(ns.db.chains.enemy.steps, ","), "target,targettarget", "Not now changes nothing")
 end)
 
 test("Apply all shows what will change first", function()
