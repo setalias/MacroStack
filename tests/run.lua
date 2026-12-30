@@ -752,6 +752,24 @@ test("first run: the window opens by itself, once, and not in a fight", function
 	eq(ns.Settings.IsShown(), false, "only once")
 end)
 
+test("card: the rows below it stay below it when the page is laid out again", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	local Bars = OpenBars(ns)
+	local row, below = Bars.harmRows[1], Bars.harmRows[2]
+	row:GetScript("OnMouseUp")(row, "LeftButton")
+	-- Where a row sits: how far down its top is.
+	local function Top(r)
+		return -r.anchors[1][3]
+	end
+	local gap = Top(below) - Top(row)
+	eq(gap > Bars.card.height, true, "the card has its room")
+	Mock.RunTimers() -- the page lays itself out once more a moment later
+	eq(Top(below) - Top(row), gap, "and keeps it")
+	eq(Bars.card:IsShown(), true)
+	Bars.selected = nil
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

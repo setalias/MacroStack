@@ -1019,10 +1019,11 @@ function Bars.Build(page)
 			end
 			status.fs:SetText(StatusText())
 			-- The card is placed by the row or the bars that hold its spell; hidden when none does.
-			card.placed = false
 			card:Hide()
 		end,
 		place = function(y)
+			-- Every layout places the card anew (the page is laid out more than once per refresh).
+			card.placed = false
 			return y
 		end,
 	})

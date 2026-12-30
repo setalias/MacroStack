@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A spell's card no longer draws over the rows below it.
+
+## Unreleased
+
 ### Fixed
 - Menu rows no longer flicker under the mouse.
 
