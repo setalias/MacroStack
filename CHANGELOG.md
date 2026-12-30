@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
-
-- A spell's card no longer draws over the rows below it.
-
-## Unreleased
+## 0.2.1
 
 ### Fixed
+- A spell's card no longer draws over the rows below it.
 - Menu rows no longer flicker under the mouse.
 
 ## 0.2.0
