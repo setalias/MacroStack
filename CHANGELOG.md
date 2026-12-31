@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 ### Changed
 - "As your bars" shows your bars in the order they have on your screen, with your keys on the buttons. A gold frame is a MacroStack macro, a faded icon has none, and items stay out of it.
