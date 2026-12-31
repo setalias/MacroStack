@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The settings menu has a new layout, with page icons and each section in a box.
+
 ## 0.2.1
 
 ### Fixed

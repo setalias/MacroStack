@@ -687,6 +687,7 @@ end
 
 -- ----------------------------------------------------------------- the list view
 
+local SIDE = 6 -- room between a row and the edge of its box
 local ROW_H = 36
 local ACT_W = 116
 
@@ -769,8 +770,8 @@ local function SpellList(page, kind, card)
 				r.name:SetWidth(room)
 				r.summary:SetWidth(room)
 				r:ClearAllPoints()
-				r:SetPoint("TOPLEFT", 0, -y)
-				r:SetPoint("TOPRIGHT", 0, -y)
+				r:SetPoint("TOPLEFT", SIDE, -y)
+				r:SetPoint("TOPRIGHT", -SIDE, -y)
 				r:Show()
 				y = y + ROW_H
 				if Bars.selected == r.data.name and not card.placed then
@@ -1090,37 +1091,14 @@ function Bars.Build(page)
 		ns.db.view = v
 	end)
 	BarGrid(page, card)
-	-- A heading over a group of the list (gone with the list in the bars view).
-	local function Heading(label, aside)
-		local C = Kit.COLORS
-		local fs = Kit.Text(page.content, 13, C.gold)
-		fs:SetText(label)
-		local hint
-		if aside then
-			hint = Kit.Text(page.content, 10, C.dim)
-			hint:SetPoint("BOTTOMLEFT", fs, "BOTTOMRIGHT", 10, 0)
-			hint:SetText(aside)
-		end
-		page:Add({
-			place = function(y)
-				local on = Bars.view ~= "bars"
-				fs:SetShown(on)
-				if hint then
-					hint:SetShown(on)
-				end
-				if not on then
-					return y
-				end
-				fs:ClearAllPoints()
-				fs:SetPoint("TOPLEFT", 4, -(y + 16))
-				return y + 16 + 20
-			end,
-		})
+	-- The groups of the list (gone with the list in the bars view).
+	local function Listed()
+		return Bars.view ~= "bars"
 	end
-	Heading(L["Offensive spells"])
+	page:Section(L["Offensive spells"], nil, Listed)
 	Bars.harmRows = SpellList(page, "harm", card)
-	Heading(L["Support spells"])
+	page:Section(L["Support spells"], nil, Listed)
 	Bars.helpRows = SpellList(page, "help", card)
-	Heading(L["Other spells"], L["not changed unless you pick a target order"])
+	page:Section(L["Other spells"], L["not changed unless you pick a target order"], Listed)
 	Bars.otherRows = SpellList(page, "other", card)
 end

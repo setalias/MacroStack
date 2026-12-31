@@ -511,15 +511,20 @@ end
 
 local PAGES = {
 	{ group = "MacroStack" },
-	{ key = "bars", label = L["Bars"], subtitle = L["Every spell on your bars finds its own target."],
+	{ key = "bars", icon = ns.MEDIA .. "page-bars",
+		label = L["Bars"], subtitle = L["Every spell on your bars finds its own target."],
 		build = Bars.Build, reset = false },
-	{ key = "chains", label = L["Target orders"], subtitle = L["Who a spell casts on, first match wins."],
+	{ key = "chains", icon = ns.MEDIA .. "page-chains",
+		label = L["Target orders"], subtitle = L["Who a spell casts on, first match wins."],
 		build = BuildChains,
 		reset = false },
-	{ key = "macros", label = L["Your macros"], subtitle = L["Macros you wrote that MacroStack can take over."],
+	{ key = "macros", icon = ns.MEDIA .. "page-macros",
+		label = L["Your macros"], subtitle = L["Macros you wrote that MacroStack can take over."],
 		build = BuildMacros, reset = false },
-	{ key = "options", label = L["Options"], subtitle = L["Small things."], build = BuildOptions },
-	{ key = "help", label = L["Commands"], subtitle = L["Every command."], build = BuildHelp, reset = false },
+	{ key = "options", icon = ns.MEDIA .. "page-options",
+		label = L["Options"], subtitle = L["Small things."], build = BuildOptions },
+	{ key = "help", icon = ns.MEDIA .. "page-commands",
+		label = L["Commands"], subtitle = L["Every command."], build = BuildHelp, reset = false },
 }
 
 -- ----------------------------------------------------------------- the window
@@ -531,6 +536,7 @@ function Settings.Window()
 	if not win then
 		win = Kit.NewSettings({
 			name = "MacroStackSettings",
+			boxes = true,
 			db = function()
 				return ns.db
 			end,
