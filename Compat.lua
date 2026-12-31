@@ -206,6 +206,11 @@ function Compat.SlotIcon(slot)
 	return got and ns.Known(icon) or nil
 end
 
+-- The game's clock in seconds (0 where there is none).
+function Compat.Now()
+	return type(GetTime) == "function" and ns.Number(GetTime()) or 0
+end
+
 -- The key commands of the game's bars: { first slot, command }.
 local COMMANDS = {
 	{ 1, "ACTIONBUTTON" }, { 61, "MULTIACTIONBAR1BUTTON" }, { 49, "MULTIACTIONBAR2BUTTON" },
@@ -243,7 +248,9 @@ function Compat.Buttons()
 	end
 	local f = type(EnumerateFrames) == "function" and EnumerateFrames() or nil
 	while f do
-		local hot = rawget(f, "HotKey")
+		-- A frame the game keeps from addons is skipped: even looking at its fields is an error.
+		local open = not (f.IsForbidden and f:IsForbidden())
+		local hot = open and rawget(f, "HotKey")
 		if type(hot) == "table" and hot.GetText then
 			local slot = ns.Number(rawget(f, "action"))
 			if not slot and f.GetAttribute then

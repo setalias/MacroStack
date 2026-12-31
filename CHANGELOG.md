@@ -4,7 +4,8 @@
 
 ### Changed
 - "As your bars" shows your bars in the order they have on your screen, with your keys on the buttons. A gold frame is a MacroStack macro, a faded icon has none, and items stay out of it.
-- In "As your bars" a spell's card opens right under its bar, and a right-click makes or removes its macro.
+- In "As your bars" a spell's card opens right under its bar, and a right-click makes or removes its macro. The tooltip of each button says so.
+- Settings: the open page's icon in the menu is as bright as its name.
 
 ## 0.3.0
 

@@ -796,10 +796,10 @@ local BLOCKS = {
 	{ first = 1, bar = 1 }, { first = 61, bar = 2 }, { first = 49, bar = 3 }, { first = 25, bar = 4 },
 	{ first = 37, bar = 5 }, { first = 145, bar = 6 }, { first = 157, bar = 7 }, { first = 169, bar = 8 },
 	{ first = 13, name = L["Bar 1, page 2"] },
-	{ first = 73, name = L["Bar 1, stance or form"] }, { first = 85, name = L["Bar 1, stance or form"] },
-	{ first = 97, name = L["Bar 1, stance or form"] }, { first = 109, name = L["Bar 1, stance or form"] },
+	{ first = 73, form = 1 }, { first = 85, form = 2 }, { first = 97, form = 3 }, { first = 109, form = 4 },
 }
 local LINE = 20 -- bars this close in height (screen pixels) sit side by side
+local RESCAN = 3 -- seconds before the screen's buttons are looked up again
 
 -- The bars that hold a spell, in the order the screen shows them: top to bottom, left to right.
 -- Bars that are not on the screen come last. map = SlotMap(), at = Compat.Buttons().
@@ -817,7 +817,9 @@ function Bars.Blocks(map, at)
 		end
 		if any then
 			local list = count > 0 and seen or unseen
-			list[#list + 1] = { first = def.first, name = def.name or L["Bar %d"]:format(def.bar), order = i,
+			local name = def.name or def.form and L["Bar 1, stance or form %d"]:format(def.form)
+				or L["Bar %d"]:format(def.bar)
+			list[#list + 1] = { first = def.first, name = name, order = i,
 				x = count > 0 and x / count, y = count > 0 and y / count }
 		end
 	end
@@ -880,7 +882,7 @@ end
 local function BarGrid(page, card)
 	local C = Kit.COLORS
 	local cells, frames = {}, {}
-	local at, bars = nil, {}
+	local at, bars, looked = nil, {}, 0
 	-- The button for a slot, made the first time it is needed.
 	local function Cell(slot, parent)
 		if cells[slot] then
@@ -924,6 +926,12 @@ local function BarGrid(page, card)
 				if state ~= "" then
 					GameTooltip:AddLine(state, C.gold[1], C.gold[2], C.gold[3])
 				end
+				-- What a right-click does here, only where it does something.
+				if IsMacro(self.data) then
+					GameTooltip:AddLine(L["Right-click to remove its macro"], 0.6, 0.6, 0.6)
+				elseif Stack.Body(self.data.name, self.data.kind) ~= nil then
+					GameTooltip:AddLine(L["Right-click to make its macro"], 0.6, 0.6, 0.6)
+				end
 				GameTooltip:Show()
 			end
 		end)
@@ -956,8 +964,10 @@ local function BarGrid(page, card)
 			if Bars.view ~= "bars" then
 				return
 			end
-			if not at or not ns.InCombat() then
-				at = Compat.Buttons()
+			-- Looked up when the view opens and again after a while, not on every repaint; never in a fight.
+			local now = Compat.Now()
+			if not at or (now - looked > RESCAN and not ns.InCombat()) then
+				at, looked = Compat.Buttons(), now
 			end
 			local map = SlotMap()
 			bars = Bars.Blocks(map, at)
@@ -1194,10 +1204,6 @@ function Bars.Build(page)
 	page:Section(L["Your bars"], nil, function()
 		return not Listed()
 	end)
-	local hint = page:Text("")
-	hint.refresh = function()
-		hint.fs:SetText(Listed() and "" or L["Gold frame: a MacroStack macro. Faded: no macro. Click a spell to see and change it, right-click to make or remove its macro."]) -- luacheck: no max line length
-	end
 	BarGrid(page, card)
 	-- The groups of the list.
 	page:Section(L["Offensive spells"], nil, Listed)

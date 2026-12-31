@@ -701,6 +701,10 @@ test("bars view: the bars in the screen's order, with the keys on the buttons", 
 			IsVisible = function() return true end, GetCenter = function() return def[2], def[3] end,
 			GetEffectiveScale = function() return 1 end }
 	end
+	-- A frame the game keeps from addons: never read, though it claims slot 1.
+	list[#list + 1] = { action = 1, HotKey = { GetText = function() return "X" end },
+		IsForbidden = function() return true end, IsVisible = function() return true end,
+		GetCenter = function() return 0, 0 end, GetEffectiveScale = function() return 1 end }
 	local next = {}
 	for i, f in ipairs(list) do
 		next[f] = list[i + 1]

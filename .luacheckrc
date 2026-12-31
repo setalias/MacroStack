@@ -30,6 +30,7 @@ read_globals = {
 	"GameTooltip",
 	"GetActionInfo",
 	"GetBindingKey",
+	"GetTime",
 	"GetCursorInfo",
 	"GetMacroInfo",
 	"GetNumMacros",
