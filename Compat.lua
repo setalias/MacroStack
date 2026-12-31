@@ -206,6 +206,71 @@ function Compat.SlotIcon(slot)
 	return got and ns.Known(icon) or nil
 end
 
+-- The key commands of the game's bars: { first slot, command }.
+local COMMANDS = {
+	{ 1, "ACTIONBUTTON" }, { 61, "MULTIACTIONBAR1BUTTON" }, { 49, "MULTIACTIONBAR2BUTTON" },
+	{ 25, "MULTIACTIONBAR3BUTTON" }, { 37, "MULTIACTIONBAR4BUTTON" }, { 145, "MULTIACTIONBAR5BUTTON" },
+	{ 157, "MULTIACTIONBAR6BUTTON" }, { 169, "MULTIACTIONBAR7BUTTON" },
+}
+
+local SHORT = { { "SHIFT%-", "S" }, { "CTRL%-", "C" }, { "ALT%-", "A" }, { "META%-", "M" }, { "MOUSEWHEELUP", "WU" },
+	{ "MOUSEWHEELDOWN", "WD" }, { "BUTTON", "M" }, { "NUMPAD", "N" }, { "BACKSPACE", "Bs" }, { "SPACE", "Sp" } }
+
+-- The key bound to a slot of the game's own bars, short enough for an icon's corner, or nil.
+local function BoundKey(slot)
+	for _, bar in ipairs(COMMANDS) do
+		if slot >= bar[1] and slot < bar[1] + 12 and type(GetBindingKey) == "function" then
+			local ok, key = pcall(GetBindingKey, bar[2] .. (slot - bar[1] + 1))
+			key = ok and ns.Known(key)
+			if type(key) == "string" and key ~= "" then
+				for _, pair in ipairs(SHORT) do
+					key = key:gsub(pair[1], pair[2])
+				end
+				return key
+			end
+		end
+	end
+	return nil
+end
+
+-- Your action buttons as the screen shows them, whichever addon draws the bars:
+-- [slot] = { key = text or nil, x =, y = } with x and y only for a button that is on the screen.
+-- Out of combat only.
+function Compat.Buttons()
+	local out = {}
+	for slot = 1, Compat.SLOTS do
+		out[slot] = { key = BoundKey(slot) }
+	end
+	local f = type(EnumerateFrames) == "function" and EnumerateFrames() or nil
+	while f do
+		local hot = rawget(f, "HotKey")
+		if type(hot) == "table" and hot.GetText then
+			local slot = ns.Number(rawget(f, "action"))
+			if not slot and f.GetAttribute then
+				local ok, value = pcall(f.GetAttribute, f, "action")
+				slot = ok and ns.Known(value) and tonumber(value) or nil
+			end
+			local seen, visible = pcall(f.IsVisible, f)
+			local b = slot and out[slot]
+			if b and seen and ns.Known(visible) == true then
+				local ok, text = pcall(hot.GetText, hot)
+				text = ok and ns.Known(text)
+				if type(text) == "string" and text ~= "" and text ~= RANGE_INDICATOR then
+					b.key = text
+				end
+				local got, x, y = pcall(f.GetCenter, f)
+				local scaled, scale = pcall(f.GetEffectiveScale, f)
+				x, y, scale = ns.Number(x), ns.Number(y), ns.Number(scale)
+				if got and scaled and x and y and scale then
+					b.x, b.y = x * scale, y * scale
+				end
+			end
+		end
+		f = EnumerateFrames(f)
+	end
+	return out
+end
+
 -- The ID of the spell on the cursor (dragged from a bar or the spellbook), or nil.
 function Compat.CursorSpell()
 	if type(GetCursorInfo) ~= "function" then

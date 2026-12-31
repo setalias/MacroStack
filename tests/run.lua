@@ -660,9 +660,10 @@ test("bars view: your buttons in their slots, a click opens the card", function(
 	local cell = Bars.cells[1]
 	eq(cell:IsShown(), true)
 	eq(cell.data.name, "Earth Shock")
-	eq(cell.mark:IsShown(), true, "a macro already")
-	eq(Bars.cells[2].mark:IsShown(), false)
-	eq(Bars.cells[30].data, false, "an empty button opens nothing")
+	eq(cell.frame:IsShown(), true, "a macro already")
+	eq(Bars.cells[2].frame:IsShown(), false)
+	eq(Bars.cells[6].data, false, "an empty button opens nothing")
+	eq(Bars.cells[30], nil, "a bar without spells is left out")
 	Bars.cells[2]:GetScript("OnClick")(Bars.cells[2])
 	eq(Bars.selected, Bars.cells[2].data.name)
 	eq(Bars.card:IsShown(), true)
@@ -670,6 +671,67 @@ test("bars view: your buttons in their slots, a click opens the card", function(
 	eq(Bars.harmRows[1]:IsShown(), true)
 	Bars.selected = nil
 	eq(ns.lastError, nil, "no error")
+end)
+
+test("bars view: right-click makes and removes a macro", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	ns.db.view = "bars"
+	local Bars = OpenBars(ns)
+	Bars.cells[2]:GetScript("OnClick")(Bars.cells[2], "RightButton")
+	eq(#state.macros, 1)
+	eq(Bars.cells[2].frame:IsShown(), true)
+	eq(Bars.selected, nil, "no card")
+	Bars.cells[2]:GetScript("OnClick")(Bars.cells[2], "RightButton")
+	eq(#state.macros, 0)
+	Bars.cells[4]:GetScript("OnClick")(Bars.cells[4], "RightButton")
+	eq(#state.macros, 0)
+	eq(Bars.selected, "Lightning Shield", "no macro to make: its card opens")
+	Bars.selected = nil
+end)
+
+test("bars view: the bars in the screen's order, with the keys on the buttons", function()
+	local state = Mock.DefaultState()
+	state.slots[61], state.slots[49], state.slots[25] = { "spell", 8046 }, { "spell", 331 }, { "spell", 403 }
+	local ns = Login(state)
+	-- Bar 3 over bar 1, bar 4 right of bar 3 (a hair lower), bar 2 on no screen.
+	local list = {}
+	for i, def in ipairs({ { 1, 100, 50, "1" }, { 49, 100, 90, "S1" }, { 25, 700, 89, "\226\151\143" } }) do
+		list[i] = { action = def[1], HotKey = { GetText = function() return def[4] end },
+			IsVisible = function() return true end, GetCenter = function() return def[2], def[3] end,
+			GetEffectiveScale = function() return 1 end }
+	end
+	local next = {}
+	for i, f in ipairs(list) do
+		next[f] = list[i + 1]
+	end
+	_G.RANGE_INDICATOR = "\226\151\143"
+	_G.EnumerateFrames = function(f)
+		if f then
+			return next[f]
+		end
+		return list[1]
+	end
+	_G.GetBindingKey = function(command)
+		return ({ MULTIACTIONBAR3BUTTON1 = "CTRL-0", MULTIACTIONBAR1BUTTON1 = "SHIFT-BUTTON4" })[command]
+	end
+	ns.db.view = "bars"
+	local Bars = OpenBars(ns)
+	local at = ns.Compat.Buttons()
+	eq(at[1].key, "1")
+	eq(at[25].key, "C0", "the range dot is no key")
+	eq(at[61].key, "SM4")
+	local map = {}
+	for _, slot in ipairs({ 1, 13, 25, 49, 61 }) do
+		map[slot] = {}
+	end
+	local names = {}
+	for i, bar in ipairs(Bars.Blocks(map, at)) do
+		names[i] = bar.name .. (bar.hidden and "*" or "")
+	end
+	eq(table.concat(names, ","), "Bar 3,Bar 4,Bar 1,Bar 2*,Bar 1, page 2*")
+	eq(Bars.cells[49].key:GetText(), "S1")
+	_G.EnumerateFrames, _G.GetBindingKey = nil, nil
 end)
 
 test("a spell dragged onto the window opens its card", function()

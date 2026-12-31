@@ -787,9 +787,69 @@ end
 
 -- ----------------------------------------------------------------- the bars view
 
-local CELL = 34
 local PER_BAR = 12
-local BAR_COUNT = 10 -- action slots 1 to 120: the six bars and the pages behind the first
+local GAP = 4 -- between two buttons
+local HEAD = 18 -- room for a bar's name over its buttons
+
+-- The bars by their first action slot, numbered as the game's options number them.
+local BLOCKS = {
+	{ first = 1, bar = 1 }, { first = 61, bar = 2 }, { first = 49, bar = 3 }, { first = 25, bar = 4 },
+	{ first = 37, bar = 5 }, { first = 145, bar = 6 }, { first = 157, bar = 7 }, { first = 169, bar = 8 },
+	{ first = 13, name = L["Bar 1, page 2"] },
+	{ first = 73, name = L["Bar 1, stance or form"] }, { first = 85, name = L["Bar 1, stance or form"] },
+	{ first = 97, name = L["Bar 1, stance or form"] }, { first = 109, name = L["Bar 1, stance or form"] },
+}
+local LINE = 20 -- bars this close in height (screen pixels) sit side by side
+
+-- The bars that hold a spell, in the order the screen shows them: top to bottom, left to right.
+-- Bars that are not on the screen come last. map = SlotMap(), at = Compat.Buttons().
+-- Each is { first, name, hidden }.
+function Bars.Blocks(map, at)
+	local seen, unseen = {}, {}
+	for i, def in ipairs(BLOCKS) do
+		local any, count, x, y = false, 0, 0, 0
+		for slot = def.first, def.first + PER_BAR - 1 do
+			any = any or map[slot] ~= nil
+			local b = at[slot]
+			if b and b.x then
+				count, x, y = count + 1, x + b.x, y + b.y
+			end
+		end
+		if any then
+			local list = count > 0 and seen or unseen
+			list[#list + 1] = { first = def.first, name = def.name or L["Bar %d"]:format(def.bar), order = i,
+				x = count > 0 and x / count, y = count > 0 and y / count }
+		end
+	end
+	-- Rows first, so that a hair of difference in height does not decide the order.
+	table.sort(seen, function(a, b)
+		if a.y ~= b.y then
+			return a.y > b.y
+		end
+		return a.order < b.order
+	end)
+	local line, top = 0, nil
+	for _, bar in ipairs(seen) do
+		if not top or top - bar.y > LINE then
+			line, top = line + 1, bar.y
+		end
+		bar.line = line
+	end
+	table.sort(seen, function(a, b)
+		if a.line ~= b.line then
+			return a.line < b.line
+		end
+		if a.x ~= b.x then
+			return a.x < b.x
+		end
+		return a.order < b.order
+	end)
+	for _, bar in ipairs(unseen) do
+		bar.hidden = #seen > 0 -- with no bar found at all, nothing is known about them
+		seen[#seen + 1] = bar
+	end
+	return seen
+end
 
 -- [slot] = the scanned spell on it (a plain spell or its macro).
 local function SlotMap()
@@ -805,37 +865,52 @@ local function SlotMap()
 	return map
 end
 
--- Your bars as they are: every button in its place. A click on a spell opens its card under
--- the bars; other buttons (items, your own macros) are greyed.
+-- Makes or removes a spell's macro at once; a spell that cannot have one opens its card.
+local function Quick(e)
+	if IsMacro(e) or Stack.Body(e.name, e.kind) ~= nil then
+		Act(e)
+	else
+		Bars.Select(e.name)
+	end
+end
+
+-- Your bars in the order they have on the screen, each button with its key. Only spells show: a
+-- gold frame is a MacroStack macro, a faded icon has none. Items and the player's own macros
+-- leave their place empty. The card opens right under the bar that was clicked.
 local function BarGrid(page, card)
 	local C = Kit.COLORS
-	local grid = CreateFrame("Frame", nil, page.content)
-	TakeDrops(grid)
-	local cells, heads = {}, {}
-	local shown = {} -- the bars that hold anything, in order
+	local cells, frames = {}, {}
+	local at, bars = nil, {}
 	-- The button for a slot, made the first time it is needed.
-	local function Cell(slot)
+	local function Cell(slot, parent)
 		if cells[slot] then
 			return cells[slot]
 		end
-		local b = CreateFrame("Button", nil, grid)
-		b:SetSize(CELL - 4, CELL - 4)
+		local b = CreateFrame("Button", nil, parent)
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		Kit.Tex(b, C.row):SetAllPoints()
+		b.frame = Kit.Tex(b, C.gold, "BORDER")
+		b.frame:SetAllPoints()
 		b.icon = b:CreateTexture(nil, "ARTWORK")
-		b.icon:SetPoint("TOPLEFT", 1, -1)
-		b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+		b.icon:SetPoint("TOPLEFT", 2, -2)
+		b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
 		b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		b.mark = b:CreateTexture(nil, "OVERLAY")
-		b.mark:SetTexture(Kit.MEDIA .. "check")
-		b.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-		b.mark:SetSize(14, 14)
-		b.mark:SetPoint("BOTTOMRIGHT", 3, -3)
 		b.ring = Kit.Tex(b, { C.gold[1], C.gold[2], C.gold[3], 0.35 }, "OVERLAY")
 		b.ring:SetAllPoints()
-		b:SetScript("OnClick", function(self)
+		b.key = Kit.Text(b, 11, { 1, 1, 1, 1 })
+		b.key:SetPoint("TOPRIGHT", -3, -4)
+		-- A dark plate, so that the key reads on a bright icon.
+		b.plate = Kit.Tex(b, { 0, 0, 0, 0.7 }, "ARTWORK")
+		b.plate:SetDrawLayer("ARTWORK", 2)
+		b.plate:SetPoint("TOPLEFT", b.key, "TOPLEFT", -2, 1)
+		b.plate:SetPoint("BOTTOMRIGHT", b.key, "BOTTOMRIGHT", 2, -1)
+		b:SetScript("OnClick", function(self, button)
 			if Compat.CursorSpell() then
 				Bars.Drop()
+			elseif self.data and button == "RightButton" then
+				Quick(self.data)
 			elseif self.data then
+				Bars.openBar = self.bar
 				Bars.Select(self.data.name)
 			end
 		end)
@@ -845,6 +920,10 @@ local function BarGrid(page, card)
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 				GameTooltip:AddLine(self.data.name)
 				GameTooltip:AddLine(Bars.Summary(self.data), 0.7, 0.7, 0.7)
+				local state = Bars.StateText(self.data)
+				if state ~= "" then
+					GameTooltip:AddLine(state, C.gold[1], C.gold[2], C.gold[3])
+				end
 				GameTooltip:Show()
 			end
 		end)
@@ -854,85 +933,91 @@ local function BarGrid(page, card)
 		cells[slot] = b
 		return b
 	end
+	-- The frame of a bar: its name over its twelve buttons.
+	local function BarFrame(first)
+		local f = frames[first]
+		if not f then
+			f = CreateFrame("Frame", nil, page.content)
+			TakeDrops(f)
+			f.name = Kit.Text(f, 11, C.gold)
+			f.name:SetPoint("TOPLEFT", 0, -2)
+			f.hint = Kit.Text(f, 10, C.dim)
+			f.hint:SetPoint("BOTTOMLEFT", f.name, "BOTTOMRIGHT", 8, 0)
+			frames[first] = f
+		end
+		return f
+	end
 	page:Add({
 		refresh = function()
-			shown = {}
+			for _, f in pairs(frames) do
+				f:Hide()
+			end
+			bars = {}
 			if Bars.view ~= "bars" then
-				grid:Hide()
 				return
 			end
+			if not at or not ns.InCombat() then
+				at = Compat.Buttons()
+			end
 			local map = SlotMap()
-			for bar = 1, BAR_COUNT do
-				local any = false
-				for n = 1, PER_BAR do
-					local slot = (bar - 1) * PER_BAR + n
-					local icon = Compat.SlotIcon(slot)
+			bars = Bars.Blocks(map, at)
+			for _, bar in ipairs(bars) do
+				local f = BarFrame(bar.first)
+				f.name:SetText(bar.name)
+				f.hint:SetText(bar.hidden and L["not on your screen now"] or "")
+				for slot = bar.first, bar.first + PER_BAR - 1 do
 					local e = map[slot]
-					any = any or icon ~= nil
-					local b = Cell(slot)
-					local open = e ~= nil and Passes(e) -- a spell whose card this button opens
-					b.data = open and e or false
-					b.icon:SetTexture(icon)
-					b.icon:SetShown(icon ~= nil)
-					Fade(b.icon, open and not e.held[slot], not open)
-					b.icon:SetAlpha(open and 1 or 0.35)
-					b.mark:SetShown(open and e.held[slot] == true)
-					b.ring:SetShown(open and Bars.selected == e.name)
-				end
-				if any then
-					shown[#shown + 1] = bar
+					local b = Cell(slot, f)
+					local made = e ~= nil and e.held[slot] == true
+					b.data, b.bar = e or false, bar.first
+					b.icon:SetTexture(e and (Compat.SlotIcon(slot) or e.icon) or nil)
+					b.icon:SetShown(e ~= nil)
+					Fade(b.icon, not made)
+					b.icon:SetAlpha(made and 1 or 0.7)
+					b.frame:SetShown(made)
+					local key = e and at[slot] and at[slot].key or ""
+					b.key:SetText(key)
+					b.plate:SetShown(key ~= "")
+					b.ring:SetShown(e ~= nil and Bars.selected == e.name)
 				end
 			end
 		end,
 		place = function(y, width)
-			if Bars.view ~= "bars" then
-				return y
-			end
-			grid:ClearAllPoints()
-			grid:SetPoint("TOPLEFT", 0, -y)
-			grid:SetPoint("TOPRIGHT", 0, -y)
-			local used = {}
-			for row, bar in ipairs(shown) do
-				local head = heads[row]
-				if not head then
-					head = Kit.Text(grid, 10, C.dim)
-					heads[row] = head
-				end
-				head:SetText(L["Bar %d"]:format(bar))
-				head:ClearAllPoints()
-				head:SetPoint("TOPLEFT", 10, -((row - 1) * CELL + 12))
-				head:Show()
-				for n = 1, PER_BAR do
-					local slot = (bar - 1) * PER_BAR + n
-					local b = cells[slot]
-					b:ClearAllPoints()
-					b:SetPoint("TOPLEFT", 60 + (n - 1) * CELL, -((row - 1) * CELL + 2))
-					b:Show()
-					used[slot] = true
-				end
-			end
-			for slot, b in pairs(cells) do
-				if not used[slot] then
-					b:Hide()
-				end
-			end
-			for row = #shown + 1, #heads do
-				heads[row]:Hide()
-			end
-			local tall = #shown * CELL + 8
-			grid:SetHeight(math.max(1, tall))
-			grid:Show()
-			y = y + tall
 			local e = Bars.selected and Bars.Entry(Bars.selected)
-			if e and not card.placed then
-				card.data = e
-				y = PlaceCard(card, y, width)
+			-- The card's bar: the one clicked, else the first that holds the spell.
+			local under
+			for _, bar in ipairs(bars) do
+				for slot = bar.first, bar.first + PER_BAR - 1 do
+					if e and cells[slot].data == e and (not under or bar.first == Bars.openBar) then
+						under = bar.first
+					end
+				end
+			end
+			local size = math.floor((width - 20 - (PER_BAR - 1) * GAP) / PER_BAR)
+			for _, bar in ipairs(bars) do
+				local f = frames[bar.first]
+				f:ClearAllPoints()
+				f:SetPoint("TOPLEFT", 10, -(y + 2))
+				f:SetPoint("TOPRIGHT", -10, -(y + 2))
+				f:SetHeight(HEAD + size)
+				f:Show()
+				for n = 1, PER_BAR do
+					local b = cells[bar.first + n - 1]
+					b:SetSize(size, size)
+					b:ClearAllPoints()
+					b:SetPoint("TOPLEFT", (n - 1) * (size + GAP), -HEAD)
+					b:Show()
+				end
+				y = y + HEAD + size + 12
+				if under == bar.first and not card.placed then
+					card.data = e
+					y = PlaceCard(card, y - 4, width) + 6
+				end
 			end
 			return y
 		end,
 	})
 	Bars.cells = cells -- for tests
-	return grid
 end
 
 -- ----------------------------------------------------------------- the page
@@ -1066,7 +1151,30 @@ function Bars.Build(page)
 		return Bars.preview and placeAnswer(y, width) or y
 	end
 	Bars.answer = answer -- for tests
-	page:Edit(L["Find a spell"], nil, function()
+	Bars.viewItem = Choice(page, {
+		{ "list", L["As a list"], 110 },
+		{ "bars", L["As your bars"], 110 },
+	}, function()
+		return Bars.view
+	end, function(v)
+		Bars.view = v
+		Bars.selected = nil
+		ns.db.view = v
+	end)
+	local function Listed()
+		return Bars.view ~= "bars"
+	end
+	-- A row that only the list needs: gone in the bars view.
+	local function ListOnly(item, frames)
+		local place = item.place
+		item.place = function(y, width)
+			for _, f in ipairs(frames) do
+				f:SetShown(Listed())
+			end
+			return Listed() and place(y, width) or y
+		end
+	end
+	local find = page:Edit(L["Find a spell"], nil, function()
 		return Bars.search
 	end, function(text)
 		Bars.search = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", "") or ""
@@ -1081,20 +1189,17 @@ function Bars.Build(page)
 	end, function(v)
 		Bars.filter = v
 	end)
-	Bars.viewItem = Choice(page, {
-		{ "list", L["As a list"], 110 },
-		{ "bars", L["As your bars"], 110 },
-	}, function()
-		return Bars.view
-	end, function(v)
-		Bars.view = v
-		ns.db.view = v
+	ListOnly(find, { find.frame })
+	ListOnly(Bars.filterItem, Bars.filterItem.buttons)
+	page:Section(L["Your bars"], nil, function()
+		return not Listed()
 	end)
-	BarGrid(page, card)
-	-- The groups of the list (gone with the list in the bars view).
-	local function Listed()
-		return Bars.view ~= "bars"
+	local hint = page:Text("")
+	hint.refresh = function()
+		hint.fs:SetText(Listed() and "" or L["Gold frame: a MacroStack macro. Faded: no macro. Click a spell to see and change it, right-click to make or remove its macro."]) -- luacheck: no max line length
 	end
+	BarGrid(page, card)
+	-- The groups of the list.
 	page:Section(L["Offensive spells"], nil, Listed)
 	Bars.harmRows = SpellList(page, "harm", card)
 	page:Section(L["Support spells"], nil, Listed)
