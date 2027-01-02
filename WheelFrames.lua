@@ -656,6 +656,23 @@ function Wheel.Setup()
 			end
 		end
 	end
+	-- The starting callouts lost their full stops: saved ones follow, unless their words were
+	-- changed. TODO: take this out before the release.
+	if ns.db.wheelStops ~= 1 then
+		ns.db.wheelStops = 1
+		local old = {}
+		for _, slice in ipairs(Wheel.Starter()[1].slices) do
+			old[slice.text .. "."] = slice.text
+		end
+		old["Stay here. I'm pulling the next pack to {mark}."] = L["Stay here, I'm pulling the next pack to {mark}"]
+		for _, wheel in ipairs(ns.db.wheels) do
+			for _, slice in ipairs(wheel.slices) do
+				if type(old[slice.text]) == "string" then
+					slice.text = old[slice.text]
+				end
+			end
+		end
+	end
 	Wheel.Sync()
 	ns.On("GROUP_ROSTER_UPDATE", Wheel.Sync)
 	ns.On("GROUP_JOINED", Wheel.Sync)

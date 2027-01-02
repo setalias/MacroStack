@@ -166,14 +166,14 @@ function Wheel.Starter()
 		marker = 1,
 		middle = "stay", -- a tap leaves the wheel open for a click
 		slices = {
-			{ name = L["Line of sight"], text = L["Stay here. I'm pulling the next pack to {mark}."], spot = "marker",
+			{ name = L["Line of sight"], text = L["Stay here, I'm pulling the next pack to {mark}"], spot = "marker",
 				icon = 12 },
-			{ name = L["Stack here"], text = L["Stack on {mark}."], spot = "marker", icon = 14 },
-			{ name = L["Kill this first"], text = L["Kill %t first."], spot = "pingtarget", ping = "attack", icon = 11,
+			{ name = L["Stack here"], text = L["Stack on {mark}"], spot = "marker", icon = 14 },
+			{ name = L["Kill this first"], text = L["Kill %t first"], spot = "pingtarget", ping = "attack", icon = 11,
 				raid = 8 },
-			{ name = L["Kill this second"], text = L["Kill %t second."], icon = 17, raid = 7 },
-			{ name = L["Wait"], text = L["Wait, don't pull yet."], icon = 4 },
-			{ name = L["Mana break"], text = L["Mana break."], icon = 6 },
+			{ name = L["Kill this second"], text = L["Kill %t second"], icon = 17, raid = 7 },
+			{ name = L["Wait"], text = L["Wait, don't pull yet"], icon = 4 },
+			{ name = L["Mana break"], text = L["Mana break"], icon = 6 },
 			{ name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 2 },
 		},
 	} })
