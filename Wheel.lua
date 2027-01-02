@@ -29,8 +29,9 @@ Wheel.MAX_TEXT = 180 -- a callout's chat line
 Wheel.MAX_EXTRA = 120 -- its extra macro line
 Wheel.DEAD = 28 -- how far the mouse has to move from where the key went down before a callout is picked (the default)
 
--- What letting go in the middle does: nothing, the callout at the top, or the last one used.
-Wheel.MIDDLES = { "none", "top", "last" }
+-- What letting go in the middle does: nothing, the callout at the top, the last one used, or the
+-- wheel stays open and the next left click picks.
+Wheel.MIDDLES = { "none", "top", "last", "stay" }
 local MIDDLE_OK = { none = true, top = true, last = true }
 local USE_OK = { spell = true, item = true, macro = true }
 

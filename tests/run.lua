@@ -992,6 +992,58 @@ test("wheel: what the mouse is over on the press is the target, and the target g
 	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.")
 end)
 
+test("wheel: stay open, then a left click picks; Escape, a middle click or the key call it off", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, wheel, button = WheelLogin(state)
+	wheel.middle = "stay"
+	ns.Wheel.Sync()
+	local catch, ring = ns.Wheel.catch, _G.MacroStackWheelRing
+	-- A tap: the marker drops, the ring stays, nothing is said yet.
+	state.mouseover = true
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	eq(Mock.Click(button, false), nil)
+	eq(ring:IsShown(), true)
+	eq(catch:IsShown(), true)
+	eq(state.keys.ESCAPE, "MacroStackWheelCatch")
+	eq(ns.Wheel.last, nil, "no callout yet")
+	-- A left click down and to the right of the ring's middle: "Kill this first", for the one
+	-- the mouse was over on the press, and the target goes back.
+	state.mouseover = nil
+	state.mouse = { 480, 250 }
+	eq(Mock.Click(catch, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.\n/cleartarget")
+	eq(ring:IsShown(), false)
+	eq(catch:IsShown(), false)
+	eq(state.keys.ESCAPE, nil, "Escape is the game's again")
+	eq(ns.Wheel.last, wheel.slices[3])
+	-- Escape (the catch button's right-click) calls it off: the marker goes away.
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	Mock.Click(button, false)
+	state.mouse = { 400, 500 }
+	eq(Mock.Click(catch, false, "RightButton"), "/cwm 1")
+	eq(ring:IsShown(), false)
+	-- A left click in the middle calls it off too.
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	Mock.Click(button, false)
+	eq(Mock.Click(catch, false), "/cwm 1")
+	-- And so does the wheel's own key, on the way down; its way up then does nothing.
+	Mock.Click(button, true)
+	Mock.Click(button, false)
+	eq(Mock.Click(button, true), "/cwm 1")
+	eq(ring:IsShown(), false)
+	eq(catch:IsShown(), false)
+	eq(Mock.Click(button, false), nil)
+	-- A flick still picks at once.
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	state.mouse = { 400, 400 }
+	eq(Mock.Click(button, false), "/p Stay here. I'm pulling the next pack to {rt6}.")
+	eq(catch:IsShown(), false)
+end)
+
 test("wheel: letting go in the middle takes the marker away and says nothing", function()
 	local state = Mock.DefaultState()
 	state.group = "party"

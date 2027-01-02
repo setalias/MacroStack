@@ -11,6 +11,9 @@ Mock.SECRET = "<secret>"
 
 local function NewFrame(kind, name)
 	local f = { kind = kind, name = name, scripts = {}, events = {}, shown = false, text = "" }
+	function f:GetName()
+		return self.name
+	end
 	function f:RegisterEvent(event)
 		self.events[event] = true
 	end
@@ -213,6 +216,18 @@ local function Install(state)
 		end
 		function f:HookScript(script, fn)
 			self.hooks[script] = fn
+		end
+		-- Bindings a secure snippet sets through a frame (allowed in a fight).
+		f.bound = {}
+		function f:SetBindingClick(_, key, button)
+			state.keys[key] = button
+			self.bound[key] = true
+		end
+		function f:ClearBindings()
+			for key in pairs(self.bound) do
+				state.keys[key] = nil
+			end
+			self.bound = {}
 		end
 		if template == "SecureHandlerBaseTemplate" then
 			function f:GetWidth()
@@ -454,17 +469,21 @@ end
 -- wrapped around its click the way the game would, then "runs" the macro the button holds when
 -- the button acts on that half of the click, then the addon's own hook. Returns the macro run
 -- (nil when the button did not act).
-function Mock.Click(button, down)
+function Mock.Click(button, down, mouse)
+	mouse = mouse or "LeftButton"
 	local run = assert(loadstring("local self, button, down = ...\n" .. button.wrap.body))
-	run(button, "LeftButton", down)
+	run(button, mouse, down)
 	local ran
-	-- A press-and-hold button: "type" acts on the way down, "typerelease" on the way up.
-	assert(button.attributes.pressAndHoldAction, "not a press-and-hold button")
-	if button.attributes[down and "type" or "typerelease"] == "macro" then
-		ran = button.attributes.macrotext
+	if button.attributes.pressAndHoldAction then
+		-- A press-and-hold button: "type" acts on the way down, "typerelease" on the way up.
+		if button.attributes[down and "type" or "typerelease"] == "macro" then
+			ran = button.attributes.macrotext
+		end
+	elseif not down and button.attributes.type == "macro" then
+		ran = button.attributes.macrotext -- a plain button that acts on the way up
 	end
 	if button.hooks.OnClick then
-		button.hooks.OnClick(button, "LeftButton", down)
+		button.hooks.OnClick(button, mouse, down)
 	end
 	return ran
 end

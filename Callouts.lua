@@ -431,7 +431,8 @@ end
 
 -- ----------------------------------------------------------------- words
 
-local MIDDLE_NAMES = { none = L["Nothing"], top = L["The top callout"], last = L["The last one used"] }
+local MIDDLE_NAMES = { none = L["Nothing"], top = L["The top callout"], last = L["The last one used"],
+	stay = L["Stay open"] }
 
 local SAY_NAMES = {
 	group = L["Your group (party, raid or instance)"],
@@ -612,7 +613,8 @@ function Callouts.Build(page)
 				Changed()
 			end
 		end, 170, HasWheel)
-	page:Dropdown(L["Let go in the middle"], L["A quick tap of the key does this."], function()
+	page:Dropdown(L["Let go in the middle"],
+		L["A quick tap of the key does this. Stay open: then left-click a callout. Escape closes."], function()
 		local list = {}
 		for i, key in ipairs(Wheel.MIDDLES) do
 			list[i] = { key, MIDDLE_NAMES[key] }
@@ -672,18 +674,18 @@ function Callouts.Build(page)
 		end,
 	})
 	page:Buttons({
-		{ L["Move clockwise"], 130, function()
+		{ L["Move section clockwise"], 180, function()
 			Callouts.Move(1)
 		end },
-		{ L["Move counterclockwise"], 170, function()
+		{ L["Move section counterclockwise"], 220, function()
 			Callouts.Move(-1)
 		end },
 	})
 	local sliceButtons
 	sliceButtons = page:Buttons({
-		{ L["Remove from wheel"], 220, TwoClicks(function()
+		{ L["Delete section from wheel"], 220, TwoClicks(function()
 			return sliceButtons
-		end, 1, L["Remove from wheel"], Callouts.DeleteSlice, L["Click again to confirm remove"]) },
+		end, 1, L["Delete section from wheel"], Callouts.DeleteSlice, L["Click again to confirm delete"]) },
 	})
 
 	-- The ready-made callouts, under a line that says what they are, or that the wheel is full.

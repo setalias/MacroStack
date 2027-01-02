@@ -11,7 +11,7 @@
 - A callout can say a line in your group's chat, drop a world marker, ping the ground or your target, and run one macro line of your own.
 - A callout can also cast a spell, use an item or run one of your macros: drop it on the wheel. A wheel follows its macro when the macro changes.
 - Ready-made callouts: Ready check, Pull in 10, Pull in 5, Cancel pull timer.
-- Letting go in the middle can do nothing, use the top callout, or repeat the last one.
+- Letting go in the middle can do nothing, use the top callout, repeat the last one, or keep the wheel open so you can left-click the callout you want. Escape closes it.
 - Share a wheel with a friend as a code, and set the wheel's size and how far you have to flick.
 - A starting wheel for tanks: Line of sight, Stack here, Kill this first, Kill this second, Wait, Mana break, Watch out. It sits on the middle mouse button, which the wheel takes over from the game's Move and steer. Change or remove the key on the new Callouts page.
 

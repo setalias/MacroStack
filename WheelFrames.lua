@@ -29,14 +29,48 @@ local BUTTON = "MacroStackWheel" -- the secure buttons are MacroStackWheel1, 2, 
 local screen -- a secure frame over the whole screen: the mouse position is read against it
 local ring -- the secure frame the snippet moves to the mouse and shows
 local live -- the ring's pictures
+local catch -- a secure button over the whole screen: the click on a wheel that stayed open
 local buttons = {} -- the secure button of each wheel
 local pending = false -- a change came in a fight: written when it ends
 
 -- The click snippet. self is the wheel's button, down is true on the way down. The sum that
 -- picks a callout is Wheel.Pick's, word for word (the tests run both).
+-- What a wheel's button (holder) runs for callout pick (0 for none) when the press took the
+-- unit under the mouse as the target (took: "last", "none" or nil): into text. Shared by both
+-- snippets.
+local FINISH = [[
+	text = pick > 0 and holder:GetAttribute("ms-m" .. pick) or holder:GetAttribute("ms-cancel") or ""
+	if pick > 0 and took then
+		-- A ground ping goes on the one the mouse was over on the press.
+		text = holder:GetAttribute("ms-g" .. pick) or text
+	end
+	if took then
+		local back = holder:GetAttribute("ms-back" .. took)
+		text = text ~= "" and (text .. "\n" .. back) or back
+	end
+	if pick > 0 then
+		holder:SetAttribute("ms-last", pick)
+	end
+]]
+
 local SNIPPET = [[
-	local screen, ring = self:GetFrameRef("screen"), self:GetFrameRef("ring")
-	if down then
+	local screen, ring, catch = self:GetFrameRef("screen"), self:GetFrameRef("ring"), self:GetFrameRef("catch")
+	local open = ring:GetAttribute("ms-open")
+	if down and open then
+		-- A wheel is waiting for its click ("Stay open"): the key calls it off.
+		local holder, pick, took = catch:GetFrameRef("wheel" .. open), 0, ring:GetAttribute("ms-took")
+		local text
+		]] .. FINISH .. [[
+		ring:SetAttribute("ms-open", nil)
+		ring:Hide()
+		catch:Hide()
+		catch:ClearBindings()
+		self:SetAttribute("ms-x", nil)
+		self:SetAttribute("ms-y", nil)
+		self:SetAttribute("type", text ~= "" and "macro" or nil)
+		self:SetAttribute("typerelease", nil)
+		self:SetAttribute("macrotext", text)
+	elseif down then
 		local x, y = screen:GetMousePosition()
 		if not x then
 			x, y = 0.5, 0.5
@@ -63,10 +97,11 @@ local SNIPPET = [[
 		self:SetAttribute("typerelease", nil)
 		self:SetAttribute("macrotext", press)
 	else
-		ring:Hide()
 		local text = ""
 		local pick = 0
+		local stay = false
 		local ox, oy = self:GetAttribute("ms-x"), self:GetAttribute("ms-y")
+		local took = self:GetAttribute("ms-took")
 		if ox and oy then
 			local n = self:GetAttribute("ms-n") or 0
 			local x, y = screen:GetMousePosition()
@@ -77,30 +112,37 @@ local SNIPPET = [[
 					local turn = math.atan2(dx, dy) / (2 * math.pi)
 					pick = math.floor((turn * n + 0.5) % n) + 1
 				else
-					-- Let go in the middle: nothing, the top callout, or the last one used.
+					-- Let go in the middle: nothing, the top callout, the last one used, or the
+					-- wheel stays up for a click.
 					local middle = self:GetAttribute("ms-middle")
 					local last = self:GetAttribute("ms-last") or 0
 					if middle == "top" then
 						pick = 1
 					elseif middle == "last" and last <= n then
 						pick = last
+					elseif middle == "stay" then
+						stay = true
 					end
 				end
 			end
-			if pick > 0 then
-				self:SetAttribute("ms-last", pick)
-			end
-			text = pick > 0 and self:GetAttribute("ms-m" .. pick) or self:GetAttribute("ms-cancel") or ""
-			if pick > 0 and self:GetAttribute("ms-took") then
-				-- A ground ping goes on the one the mouse was over on the press.
-				text = self:GetAttribute("ms-g" .. pick) or text
-			end
-			local took = self:GetAttribute("ms-took")
-			if took then
-				local back = self:GetAttribute("ms-back" .. took)
-				text = text ~= "" and (text .. "\n" .. back) or back
+			if stay then
+				-- The ring stays where it is. A button over the whole screen takes the click
+				-- (CATCH below), and Escape is that button's right-click.
+				ring:SetAttribute("ms-open", self:GetAttribute("ms-wheel"))
+				ring:SetAttribute("ms-ox", ox)
+				ring:SetAttribute("ms-oy", oy)
+				ring:SetAttribute("ms-took", took)
+				catch:Show()
+				catch:SetBindingClick(true, "ESCAPE", catch:GetName(), "RightButton")
+			else
+				local holder = self
+				]] .. FINISH .. [[
 			end
 		end
+		if not stay then
+			ring:Hide()
+		end
+		self:SetAttribute("ms-stayed", stay or nil)
 		self:SetAttribute("ms-took", nil)
 		self:SetAttribute("ms-x", nil)
 		self:SetAttribute("ms-y", nil)
@@ -110,7 +152,41 @@ local SNIPPET = [[
 		self:SetAttribute("macrotext", text)
 	end
 ]]
-Wheel.SNIPPET = SNIPPET -- for tests
+
+-- The click on a wheel that stayed open. self is the button over the whole screen. A left
+-- click picks by where it is from the ring's middle, the same sum again; a click in the
+-- middle, any other mouse button and Escape call the wheel off.
+local CATCH = [[
+	local screen, ring = self:GetFrameRef("screen"), self:GetFrameRef("ring")
+	local open = ring:GetAttribute("ms-open")
+	local holder = open and self:GetFrameRef("wheel" .. open)
+	local text = ""
+	local pick = 0
+	if holder then
+		local took = ring:GetAttribute("ms-took")
+		local n = holder:GetAttribute("ms-n") or 0
+		local x, y = screen:GetMousePosition()
+		if button == "LeftButton" and x and n > 0 then
+			local dx = x * screen:GetWidth() - ring:GetAttribute("ms-ox")
+			local dy = y * screen:GetHeight() - ring:GetAttribute("ms-oy")
+			local dead = holder:GetAttribute("ms-dead") or 28
+			if dx * dx + dy * dy >= dead * dead then
+				local turn = math.atan2(dx, dy) / (2 * math.pi)
+				pick = math.floor((turn * n + 0.5) % n) + 1
+			end
+		end
+		]] .. FINISH .. [[
+	end
+	ring:SetAttribute("ms-open", nil)
+	ring:Hide()
+	self:Hide()
+	self:ClearBindings()
+	self:SetAttribute("ms-index", open)
+	self:SetAttribute("ms-pick", pick)
+	self:SetAttribute("type", text ~= "" and "macro" or nil)
+	self:SetAttribute("macrotext", text)
+]]
+Wheel.SNIPPET, Wheel.CATCH = SNIPPET, CATCH -- for tests
 
 -- ----------------------------------------------------------------- the ring's pictures
 
@@ -308,7 +384,7 @@ function Wheel.Released(index, pick, button)
 	-- TODO: take this out before the release.
 	local log = type(ns.db.wheelLog) == "table" and ns.db.wheelLog or {}
 	ns.db.wheelLog = log
-	local ran = button and ("%s: %s"):format(tostring(button:GetAttribute("typerelease")),
+	local ran = button and ("%s: %s"):format(tostring(button:GetAttribute("typerelease") or button:GetAttribute("type")),
 		tostring(button:GetAttribute("macrotext")):gsub("\n", " | ")) or ""
 	local line = ("%s wheel %s pick %s of %s group %s ran %s"):format(date("%H:%M:%S"), tostring(index),
 		tostring(pick), tostring(wheel and #wheel.slices), tostring(Compat.Group()), ran)
@@ -360,6 +436,27 @@ local function Frames()
 	live:SetScript("OnShow", LiveShown)
 	live:SetScript("OnUpdate", LiveUpdate)
 	live:SetScript("OnHide", ReturnMouse)
+	-- For "Stay open": shown by the snippet, under the ring, it takes the next click anywhere.
+	catch = CreateFrame("Button", "MacroStackWheelCatch", UIParent, "SecureActionButtonTemplate")
+	catch:SetAllPoints(UIParent)
+	catch:SetFrameStrata("FULLSCREEN")
+	catch:RegisterForClicks("AnyUp")
+	catch:SetAttribute("useOnKeyDown", false) -- Escape, like the mouse, acts on the way up
+	catch:Hide()
+	_G.SecureHandlerSetFrameRef(catch, "screen", screen)
+	_G.SecureHandlerSetFrameRef(catch, "ring", ring)
+	local ok, err = pcall(_G.SecureHandlerWrapScript, catch, "OnClick", screen, CATCH)
+	if not ok then
+		Wheel.broken = true
+		ns.Fault("wheel: " .. tostring(err))
+	end
+	catch:HookScript("OnClick", function(self)
+		local index = self:GetAttribute("ms-index")
+		if index then
+			Wheel.Released(index, self:GetAttribute("ms-pick"), self)
+		end
+	end)
+	Wheel.catch = catch -- for tests
 	return true
 end
 
@@ -373,6 +470,8 @@ local function Button(index)
 		b:SetAttribute("ms-wheel", index)
 		_G.SecureHandlerSetFrameRef(b, "screen", screen)
 		_G.SecureHandlerSetFrameRef(b, "ring", ring)
+		_G.SecureHandlerSetFrameRef(b, "catch", catch)
+		_G.SecureHandlerSetFrameRef(catch, "wheel" .. index, b)
 		-- An early Forever build could not compile secure snippets at all: say so instead of
 		-- breaking the login.
 		local ok, err = pcall(_G.SecureHandlerWrapScript, b, "OnClick", screen, SNIPPET)
@@ -381,7 +480,7 @@ local function Button(index)
 			ns.Fault("wheel: " .. tostring(err))
 		end
 		b:HookScript("OnClick", function(self, _, down)
-			if not down then
+			if not down and not self:GetAttribute("ms-stayed") then
 				Wheel.Released(index, self:GetAttribute("ms-pick"), self)
 			end
 		end)
