@@ -28,6 +28,7 @@ local BUTTON = "MacroStackWheel" -- the secure buttons are MacroStackWheel1, 2, 
 
 local screen -- a secure frame over the whole screen: the mouse position is read against it
 local ring -- the secure frame the snippet moves to the mouse and shows
+local BASE = 1.2 -- how large the ring is drawn at a wheel size of 100%
 local live -- the ring's pictures
 local catch -- a secure button over the whole screen: the click on a wheel that stayed open
 local buttons = {} -- the secure button of each wheel
@@ -518,7 +519,7 @@ function Wheel.Sync()
 	pending = false
 	local group = Compat.Group()
 	Wheel.group = group -- the group the macros are written for
-	ring:SetScale(ns.db.wheelScale)
+	ring:SetScale(ns.db.wheelScale * BASE)
 	Compat.ClearKeys(screen)
 	for index, wheel in ipairs(ns.db.wheels) do
 		if wheel.key ~= "" and #wheel.slices > 0 then
