@@ -520,7 +520,7 @@ local PAGES = {
 		label = L["Target orders"], subtitle = L["Who a spell casts on, first match wins."],
 		build = BuildChains,
 		reset = false },
-	{ key = "callouts", icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
+	{ key = "callouts", icon = ns.MEDIA .. "page-callouts",
 		label = L["Callouts"], subtitle = L["Hold a key, flick, let go: said and marked."],
 		build = ns.Callouts.Build, reset = false },
 	{ key = "macros", icon = ns.MEDIA .. "page-macros",
