@@ -429,7 +429,11 @@ local function Install(state)
 			state.cursor = { "spell", id }
 		end,
 	}
-	_G.SecureCmdOptionParse = function()
+	_G.SecureCmdOptionParse = function(clauses)
+		-- The wheel's own question: no target, but the mouse is over someone?
+		if clauses == "[@target,exists] no; [@mouseover,exists] yes; no" then
+			return (not state.target and state.mouseover) and "yes" or "no"
+		end
 		return state.pick and "x", state.pick
 	end
 	_G.UnitName = function(unit)

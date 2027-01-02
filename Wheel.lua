@@ -178,9 +178,40 @@ function Wheel.DropsMarker(wheel)
 	return false
 end
 
--- What the key going down runs: the aim marker where the mouse points, or nothing.
+-- True when a callout acts on your target: it pings it, names it (%t), or casts or runs something.
+function Wheel.NeedsTarget(slice)
+	return slice.spot == "pingtarget" or slice.use ~= nil or slice.extra ~= ""
+		or (slice.say ~= "none" and slice.text:find("%t", 1, true) ~= nil)
+end
+
+-- True when the key going down may take what the mouse is over as your target: some callout on
+-- the wheel acts on a target.
+function Wheel.TakesTarget(wheel)
+	for _, slice in ipairs(wheel.slices) do
+		if Wheel.NeedsTarget(slice) then
+			return true
+		end
+	end
+	return false
+end
+
+-- What gives a taken target back, and how the secure snippet asks "no target, but the mouse is
+-- over someone?" as the key goes down.
+Wheel.GIVE_BACK = "/cleartarget"
+Wheel.TAKE_TEST = "[@target,exists] no; [@mouseover,exists] yes; no"
+
+-- What the key going down runs: the aim marker where the mouse points, and, with no target, what
+-- the mouse is over becomes the target (the flick moves the mouse off it). Or nothing.
 function Wheel.PressMacro(wheel)
-	return Wheel.DropsMarker(wheel) and ("/wm [@cursor] %d"):format(wheel.marker) or ""
+	local lines = {}
+	if Wheel.DropsMarker(wheel) then
+		lines[#lines + 1] = ("/wm [@cursor] %d"):format(wheel.marker)
+	end
+	if Wheel.TakesTarget(wheel) then
+		lines[#lines + 1] = "/stopmacro [exists]"
+		lines[#lines + 1] = "/target [@mouseover,exists]"
+	end
+	return table.concat(lines, "\n")
 end
 
 -- What letting go in the middle runs: the aim marker goes away again.
@@ -248,9 +279,16 @@ end
 -- Everything a wheel's key needs for a fight: { press, cancel, n, macros = { per callout } }.
 -- A callout whose macro is too long for the game gets the cancel macro (it does nothing).
 function Wheel.Plan(wheel, group, macroBody)
-	local plan = { press = Wheel.PressMacro(wheel), cancel = Wheel.CancelMacro(wheel), n = #wheel.slices, macros = {} }
+	local takes = Wheel.TakesTarget(wheel)
+	local plan = { press = Wheel.PressMacro(wheel), cancel = Wheel.CancelMacro(wheel), n = #wheel.slices,
+		macros = {}, needs = {}, takes = takes }
 	for i, slice in ipairs(wheel.slices) do
 		local body, length = Wheel.Build(wheel, slice, group, macroBody)
+		-- Room for the line that gives a taken target back, where the callout has no use for it.
+		plan.needs[i] = Wheel.NeedsTarget(slice)
+		if takes and not plan.needs[i] then
+			length = length + #Wheel.GIVE_BACK + 1
+		end
 		plan.macros[i] = length <= Wheel.MAX_MACRO and body or plan.cancel
 	end
 	return plan

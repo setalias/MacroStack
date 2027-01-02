@@ -46,6 +46,10 @@ local SNIPPET = [[
 		ring:SetAttribute("wheel", self:GetAttribute("ms-wheel"))
 		ring:Show()
 		local press = self:GetAttribute("ms-press") or ""
+		-- No target, but the mouse is over someone: the press macro takes them as the target.
+		-- Remembered, so a callout with no use for a target can give it back.
+		local test = self:GetAttribute("ms-take")
+		self:SetAttribute("ms-took", test and SecureCmdOptionParse(test) == "yes" or nil)
 		self:SetAttribute("type", press ~= "" and "macro" or nil)
 		self:SetAttribute("typerelease", nil)
 		self:SetAttribute("macrotext", press)
@@ -78,7 +82,12 @@ local SNIPPET = [[
 				self:SetAttribute("ms-last", pick)
 			end
 			text = pick > 0 and self:GetAttribute("ms-m" .. pick) or self:GetAttribute("ms-cancel") or ""
+			if self:GetAttribute("ms-took") and not (pick > 0 and self:GetAttribute("ms-t" .. pick)) then
+				local back = self:GetAttribute("ms-back")
+				text = text ~= "" and (text .. "\n" .. back) or back
+			end
 		end
+		self:SetAttribute("ms-took", nil)
 		self:SetAttribute("ms-x", nil)
 		self:SetAttribute("ms-y", nil)
 		self:SetAttribute("ms-pick", pick)
@@ -334,8 +343,11 @@ function Wheel.Sync()
 			b:SetAttribute("ms-middle", wheel.middle)
 			b:SetAttribute("ms-press", plan.press)
 			b:SetAttribute("ms-cancel", plan.cancel)
+			b:SetAttribute("ms-take", plan.takes and Wheel.TAKE_TEST or nil)
+			b:SetAttribute("ms-back", Wheel.GIVE_BACK)
 			for i = 1, Wheel.MAX_SLICES do
 				b:SetAttribute("ms-m" .. i, plan.macros[i])
+				b:SetAttribute("ms-t" .. i, plan.needs[i] or nil)
 			end
 			Compat.SetKey(screen, wheel.key, BUTTON .. index)
 		end
