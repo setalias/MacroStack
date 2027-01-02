@@ -431,21 +431,25 @@ function Compat.Pings()
 	return "ok"
 end
 
--- Draws a picture: a file, a file ID, or "atlas:Name" (one of the game's atlases, with fallback
--- for a client that does not have it).
-function Compat.SetPicture(texture, picture, fallback)
+-- Puts picture on texture: a file, a file ID, or "atlas:Name" for one of the game's atlases
+-- (fallback is shown where the client lacks the atlas; with none the texture hides). A game icon
+-- loses its built-in rim; whole keeps every pixel, for our own art.
+function Compat.SetPicture(texture, picture, fallback, whole)
 	local atlas = type(picture) == "string" and picture:match("^atlas:(.+)$")
-	if not atlas then
-		texture:SetTexture(picture)
-		texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	elseif type(C_Texture) == "table" and type(C_Texture.GetAtlasInfo) == "function"
+	local trim = whole and 0 or 0.07
+	if atlas and type(C_Texture) == "table" and type(C_Texture.GetAtlasInfo) == "function"
 		and C_Texture.GetAtlasInfo(atlas) then
 		texture:SetTexCoord(0, 1, 0, 1)
 		texture:SetAtlas(atlas)
-	else
-		texture:SetTexture(fallback)
-		texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		texture:Show()
+		return
 	end
+	if atlas then
+		picture = fallback
+	end
+	texture:SetShown(picture ~= nil)
+	texture:SetTexture(picture)
+	texture:SetTexCoord(trim, 1 - trim, trim, 1 - trim)
 end
 
 -- Shows text in the middle of the player's own screen, the way a raid warning shows. Nobody

@@ -598,7 +598,7 @@ function Callouts.Build(page)
 	page:Cycler(L["Picture"], nil, function()
 		local list = {}
 		for i, icon in ipairs(Wheel.ICONS) do
-			list[i] = { i, ("|TInterface\\Icons\\%s:16|t %d"):format(icon, i) }
+			list[i] = { i, ("|T%s%s:20|t %d"):format(Wheel.ART, icon, i) }
 		end
 		return list
 	end, function()
@@ -612,7 +612,7 @@ function Callouts.Build(page)
 		end
 	end, 90, function()
 		local _, slice = Editing()
-		return slice ~= nil and slice.spot ~= "marker" and not slice.tex -- those wear their own picture
+		return slice ~= nil and not slice.tex -- a spell, item or macro wears its own picture
 	end)
 	Callouts.useRow = page:Row(L["Cast, use or run"], L["Drop a spell, an item or a macro here. Right-click empties it."],
 		UseSlot, HasSlice)

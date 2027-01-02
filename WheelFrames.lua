@@ -17,8 +17,12 @@ local Kit = LibStub("ForeverKit-1")
 local Wheel = ns.Wheel
 local Compat = ns.Compat
 
-local RADIUS, TILE = 104, 40 -- how far the callouts sit from the middle, and a callout's picture
-local SIZE = 2 * RADIUS + 110 -- the whole ring, names included
+local SIZE = 340 -- the whole ring
+local ART = ns.MEDIA .. "wheel-" -- wheel-ring, wheel-lit, wheel-wedge-<n>
+-- The painted ring's measures (tools/make-wheel.py): the band runs from 230 to 491 of 512.
+local INNER, OUTER, HUB = 230 / 1024 * SIZE, 491 / 1024 * SIZE, 206 / 1024 * SIZE
+local RADIUS, TILE = (INNER + OUTER) / 2, 46 -- how far the callouts sit from the middle, and a callout's picture
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 Wheel.SIZE = SIZE
 local BUTTON = "MacroStackWheel" -- the secure buttons are MacroStackWheel1, 2, ...
 
@@ -107,49 +111,61 @@ function Wheel.NewArt(parent, click)
 	local C = Kit.COLORS
 	local art = CreateFrame("Frame", nil, parent)
 	art:SetSize(SIZE, SIZE)
-	-- A soft dark disc under everything, so the names read over the game world.
-	local disc = art:CreateTexture(nil, "BACKGROUND")
-	disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-	disc:SetVertexColor(0, 0, 0, 0.6)
-	disc:SetPoint("CENTER")
-	disc:SetSize(SIZE, SIZE)
-	art.title = Kit.Text(art, 13, C.gold)
-	art.title:SetPoint("BOTTOM", art, "CENTER", 0, 2)
+	-- The painted ring, and over it the same ring lit, cut down to the picked callout's slice.
+	local base = art:CreateTexture(nil, "BACKGROUND")
+	base:SetTexture(ART .. "ring")
+	base:SetAllPoints()
+	art.lit = art:CreateTexture(nil, "BORDER")
+	art.lit:SetTexture(ART .. "lit")
+	art.lit:SetAllPoints()
+	art.lit:Hide()
+	local wedge = art.CreateMaskTexture and art:CreateMaskTexture()
+	if wedge then
+		wedge:SetAllPoints(art.lit)
+		art.lit:AddMaskTexture(wedge)
+	end
+	-- A fine line between neighbours.
+	art.lines = {}
+	for i = 1, Wheel.MAX_SLICES do
+		local line = art:CreateTexture(nil, "BORDER", nil, 1)
+		line:SetColorTexture(0.79, 0.63, 0.27, 0.3)
+		line:SetSize(1.5, OUTER - INNER - 10)
+		art.lines[i] = line
+	end
+	-- The hub: the picked callout's name and what it says.
+	art.title = Kit.Text(art, 12, C.gold)
+	art.title:SetPoint("BOTTOM", art, "CENTER", 0, 3)
 	art.title:SetJustifyH("CENTER")
-	art.title:SetWidth(RADIUS * 2 - TILE - 24)
+	art.title:SetWidth(HUB * 2 - 18)
 	art.words = Kit.Text(art, 10, C.text)
-	art.words:SetPoint("TOP", art, "CENTER", 0, -2)
+	art.words:SetPoint("TOP", art, "CENTER", 0, -1)
 	art.words:SetJustifyH("CENTER")
 	art.words:SetWordWrap(true)
-	art.words:SetWidth(RADIUS * 2 - TILE - 24)
+	art.words:SetWidth(HUB * 2 - 22)
 	art.tiles = {}
 	for i = 1, Wheel.MAX_SLICES do
 		local tile = CreateFrame(click and "Button" or "Frame", nil, art)
-		tile:SetSize(TILE, TILE)
+		tile:SetSize(TILE, TILE + 14)
+		-- Our painted pictures are drawn as they are; a game icon is cut round.
 		tile.icon = tile:CreateTexture(nil, "ARTWORK")
-		tile.icon:SetAllPoints()
-		tile.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		-- Round, in the minimap's own gold ring.
+		tile.icon:SetSize(TILE, TILE)
+		tile.icon:SetPoint("TOP")
+		tile.round = tile:CreateTexture(nil, "ARTWORK")
+		tile.round:SetSize(TILE - 6, TILE - 6)
+		tile.round:SetPoint("CENTER", tile.icon)
 		local mask = tile.CreateMaskTexture and tile:CreateMaskTexture()
 		if mask then
-			mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-			mask:SetAllPoints(tile.icon)
-			tile.icon:AddMaskTexture(mask)
+			mask:SetTexture(ROUND)
+			mask:SetAllPoints(tile.round)
+			tile.round:AddMaskTexture(mask)
 		end
-		tile.border = tile:CreateTexture(nil, "OVERLAY")
-		tile.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-		tile.border:SetSize(TILE * 2.65, TILE * 2.65)
-		tile.border:SetPoint("TOPLEFT", tile.icon, "TOPLEFT", -TILE * 0.35, TILE * 0.25)
-		tile.glow = tile:CreateTexture(nil, "OVERLAY")
-		tile.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-		tile.glow:SetBlendMode("ADD")
-		tile.glow:SetVertexColor(1, 0.82, 0.3)
-		tile.glow:SetSize(TILE * 1.9, TILE * 1.9)
-		tile.glow:SetPoint("CENTER")
+		tile.badge = tile:CreateTexture(nil, "OVERLAY")
+		tile.badge:SetSize(18, 18)
+		tile.badge:SetPoint("BOTTOMRIGHT", tile.icon, "BOTTOMRIGHT", 5, -1)
 		tile.name = Kit.Text(tile, 10, C.text)
 		tile.name:SetJustifyH("CENTER")
-		tile.name:SetWidth(96)
-		tile.name:SetPoint("TOP", tile, "BOTTOM", 0, -3)
+		tile.name:SetWidth(88)
+		tile.name:SetPoint("TOP", tile.icon, "BOTTOM", 0, 0)
 		if click then
 			tile:SetScript("OnClick", function()
 				click(i)
@@ -161,27 +177,44 @@ function Wheel.NewArt(parent, click)
 	-- Draws wheel with callout pick lit.
 	function art:Paint(wheel, pick)
 		local n = wheel and #wheel.slices or 0
+		local step = n > 0 and 2 * math.pi / n or 0
 		for i, tile in ipairs(self.tiles) do
 			local slice = wheel and wheel.slices[i]
+			local line = self.lines[i]
 			if slice then
 				local lit = i == pick
-				local scale = lit and 1.2 or 1
+				local scale = lit and 1.15 or 1
 				local x, y = Wheel.Spot(i, n, RADIUS)
 				tile:SetScale(scale)
 				tile:ClearAllPoints()
 				tile:SetPoint("CENTER", self, "CENTER", x / scale, y / scale) -- offsets count in the tile's own scale
-				Compat.SetPicture(tile.icon, Wheel.Icon(wheel, slice))
+				local own = slice.tex ~= nil
+				Compat.SetPicture(own and tile.round or tile.icon, Wheel.Icon(wheel, slice), nil, not own)
+				tile.icon:SetShown(not own)
+				tile.round:SetShown(own)
+				Compat.SetPicture(tile.badge, Wheel.Badge(wheel, slice), nil, true)
 				tile.name:SetText(Kit.EscapeText(slice.name))
-				tile:SetAlpha((pick == 0 or lit) and 1 or 0.55)
-				tile.glow:SetShown(lit)
-				local gold = lit and C.gold or C.text
-				tile.name:SetTextColor(gold[1], gold[2], gold[3])
+				tile:SetAlpha((pick == 0 or lit) and 1 or 0.7)
+				local color = lit and C.gold or C.text
+				tile.name:SetTextColor(color[1], color[2], color[3])
 				tile:Show()
+				-- The line between this callout and the next (the game turns to the left).
+				local lx, ly = Wheel.Spot(i + 0.5, n, RADIUS)
+				line:ClearAllPoints()
+				line:SetPoint("CENTER", self, "CENTER", lx, ly)
+				line:SetRotation(-(i - 0.5) * step)
+				line:SetShown(n > 1)
 			else
 				tile:Hide()
+				line:Hide()
 			end
 		end
 		local chosen = wheel and wheel.slices[pick]
+		if chosen and wedge then
+			wedge:SetTexture(ART .. "wedge-" .. n, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+			wedge:SetRotation(-(pick - 1) * step)
+		end
+		self.lit:SetShown(chosen ~= nil and wedge ~= nil)
 		self.pick = pick
 		self.title:SetText(Kit.EscapeText(chosen and chosen.name or (wheel and wheel.name) or ""))
 		-- {rtN} is drawn as its marker, the way chat shows it.
@@ -375,6 +408,20 @@ end
 -- "group" callouts are said, so they are written again when it changes.
 function Wheel.Setup()
 	ns.db.wheels = type(ns.db.wheels) == "table" and Wheel.Clean(ns.db.wheels) or Wheel.Starter()
+	-- Wheels saved by the first test builds picked from the old pictures: the starting callouts
+	-- get the painted ones. TODO: take this out before the release.
+	if ns.db.wheelArt ~= 1 then
+		ns.db.wheelArt = 1
+		local painted = {}
+		for _, slice in ipairs(Wheel.Starter()[1].slices) do
+			painted[slice.name] = slice.icon
+		end
+		for _, wheel in ipairs(ns.db.wheels) do
+			for _, slice in ipairs(wheel.slices) do
+				slice.icon = painted[slice.name] or slice.icon
+			end
+		end
+	end
 	Wheel.Sync()
 	ns.On("GROUP_ROSTER_UPDATE", Wheel.Sync)
 	ns.On("UPDATE_MACROS", Wheel.Sync) -- a callout that runs a macro follows its macro

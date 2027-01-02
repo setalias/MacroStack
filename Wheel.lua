@@ -64,11 +64,11 @@ local CHAT = { party = "/p", raid = "/raid", instance = "/i", warning = "/rw", s
 
 -- Pictures a callout can wear, all from the game's own icons. A marker callout wears its marker.
 Wheel.ICONS = {
-	"Ability_Warrior_BattleShout", "Spell_Fire_Flare", "INV_Shield_04", "INV_Misc_PocketWatch_01",
-	"Spell_Holy_Heal", "INV_Drink_07", "Spell_Frost_ChainsOfIce", "Ability_Rogue_Sprint",
-	"Ability_Warrior_Charge", "Spell_Nature_Polymorph", "INV_Misc_Bone_HumanSkull_01", "Ability_Vanish",
-	"Spell_Holy_PowerWordShield", "Ability_Hunter_SniperShot", "Spell_Nature_Slow", "INV_Misc_QuestionMark",
+	"horn", "flare", "shield", "wait", "heal", "mana", "interrupt", "move",
+	"banner", "sheep", "kill", "sight", "ready", "stack", "timer", "other",
 }
+-- Where the painted pictures live: callout-<name>.
+Wheel.ART = "Interface\\AddOns\\MacroStack\\media\\callout-"
 
 -- ----------------------------------------------------------------- the saved shape
 
@@ -141,7 +141,7 @@ end
 
 -- A new callout with nothing in it yet.
 function Wheel.NewSlice()
-	return CleanSlice({ name = L["New callout"], text = "", icon = 1 })
+	return CleanSlice({ name = L["New callout"], text = "", icon = 16 })
 end
 
 -- A new wheel with one empty callout and no key.
@@ -156,8 +156,9 @@ function Wheel.Starter()
 		key = "",
 		marker = 1,
 		slices = {
-			{ name = L["Line of sight"], text = L["Stay here. I'm pulling the next pack to {mark}."], spot = "marker" },
-			{ name = L["Stack here"], text = L["Stack on {mark}."], spot = "marker" },
+			{ name = L["Line of sight"], text = L["Stay here. I'm pulling the next pack to {mark}."], spot = "marker",
+				icon = 12 },
+			{ name = L["Stack here"], text = L["Stack on {mark}."], spot = "marker", icon = 14 },
 			{ name = L["Kill this first"], text = L["Kill %t first."], spot = "pingtarget", ping = "attack", icon = 11 },
 			{ name = L["Wait"], text = L["Wait, don't pull yet."], icon = 4 },
 			{ name = L["Mana break"], text = L["Mana break."], icon = 6 },
@@ -314,18 +315,20 @@ function Wheel.Spot(i, n, radius)
 	return radius * math.sin(angle), radius * math.cos(angle)
 end
 
--- A callout's picture: its marker when it drops one, else its spell's, item's or macro's own,
--- else its ping's, else the icon picked for it. A second value is the picture to fall back on.
-function Wheel.Icon(wheel, slice)
+-- A callout's picture: its spell's, item's or macro's own, else the painted one picked for it.
+function Wheel.Icon(_, slice)
+	return slice.tex or (Wheel.ART .. Wheel.ICONS[slice.icon])
+end
+
+-- The small mark on a callout's picture: the world marker it drops or the ping it sends
+-- ("atlas:" names one of the game's atlases). Nil when it does neither.
+function Wheel.Badge(wheel, slice)
 	if slice.spot == "marker" then
 		return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. Wheel.MARKERS[wheel.marker].icon
-	elseif slice.tex then
-		return slice.tex
 	elseif slice.spot == "ping" or slice.spot == "pingtarget" then
-		-- The game's own ping art where the client has it ("atlas:" names an atlas), else the icon.
-		return "atlas:" .. Wheel.PING_ATLAS[slice.ping], "Interface\\Icons\\" .. Wheel.ICONS[slice.icon]
+		return "atlas:" .. Wheel.PING_ATLAS[slice.ping]
 	end
-	return "Interface\\Icons\\" .. Wheel.ICONS[slice.icon]
+	return nil
 end
 
 -- ----------------------------------------------------------------- ready-made callouts
@@ -334,9 +337,9 @@ end
 function Wheel.QuickAdds()
 	return {
 		{ name = L["Ready check"], extra = "/readycheck", icon = 13 },
-		{ name = L["Pull in 10"], extra = "/countdown 10", icon = 4 },
-		{ name = L["Pull in 5"], extra = "/countdown 5", icon = 4 },
-		{ name = L["Cancel pull timer"], extra = "/countdown 0", icon = 12 },
+		{ name = L["Pull in 10"], extra = "/countdown 10", icon = 15 },
+		{ name = L["Pull in 5"], extra = "/countdown 5", icon = 15 },
+		{ name = L["Cancel pull timer"], extra = "/countdown 0", icon = 4 },
 	}
 end
 

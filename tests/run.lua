@@ -1073,6 +1073,11 @@ test("wheel: a spell, an item or a macro on a callout, and the macro is followed
 	eq(state.cursor, nil, "the cursor is empty again")
 	eq(button:GetAttribute("ms-m" .. #wheel.slices), "/cwm 1\n/cast " .. slice.use.name)
 	eq(ns.Wheel.Icon(wheel, slice), slice.tex)
+	-- The starting callouts wear painted pictures, with their marker or ping as a small mark.
+	eq(ns.Wheel.Icon(wheel, wheel.slices[1]), "Interface\\AddOns\\MacroStack\\media\\callout-sight")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[1]), "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[3]), "atlas:Ping_Wheel_Icon_Attack")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[4]), nil)
 	-- A macro: its text as it is now, without the # lines, and again after it changes.
 	state.macros[#state.macros + 1] = { name = "Burst", body = "#showtooltip\n/cast Bloodlust\n/use 13" }
 	slice.use = { kind = "macro", name = "Burst" }
