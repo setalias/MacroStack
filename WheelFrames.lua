@@ -644,7 +644,7 @@ function Wheel.Setup()
 	end
 	-- The on-my-way ping's callout went by other names in test builds. TODO: take this out before
 	-- the release.
-	if ns.db.wheelMore and ns.db.wheelMore < 5 then
+	if ns.db.wheelMore and ns.db.wheelMore < 6 then
 		for _, wheel in ipairs(ns.db.wheels) do
 			for _, slice in ipairs(wheel.slices) do
 				if (slice.name == "Move here" or slice.name == L["On my way"]) and slice.spot == "ping"
@@ -654,17 +654,20 @@ function Wheel.Setup()
 			end
 		end
 	end
-	-- And "Interrupt this" sent a warning ping, which is not what that ping means.
-	if ns.db.wheelMore and ns.db.wheelMore < 5 then
+	-- And "Interrupt this" and "CC this" changed their ping and picture.
+	if ns.db.wheelMore and ns.db.wheelMore < 6 then
+		local more = Wheel.More().slices
 		for _, wheel in ipairs(ns.db.wheels) do
 			for _, slice in ipairs(wheel.slices) do
-				if slice.text == L["Interrupt %t"] and slice.spot == "pingtarget" and slice.ping == "warning" then
-					slice.spot = "none"
+				for _, new in ipairs(more) do
+					if slice.text == new.text and (new.text == L["Interrupt %t"] or new.text == L["CC %t"]) then
+						slice.spot, slice.ping, slice.icon, slice.raid = new.spot, new.ping, new.icon, new.raid
+					end
 				end
 			end
 		end
 	end
-	ns.db.wheelMore = 5
+	ns.db.wheelMore = 6
 	Wheel.Follow(ns.db.wheels, Compat.KeyAction)
 	if ns.db.wheelAsk then
 		C_Timer.After(4, function()

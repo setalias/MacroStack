@@ -71,6 +71,10 @@ Wheel.ICONS = {
 	-- The game's own pictures come first wherever it has one for what a callout does.
 	"atlas:Ping_Wheel_Icon_Warning", "atlas:Ping_Wheel_Icon_Attack", "atlas:Ping_Wheel_Icon_Assist",
 	"atlas:Ping_Wheel_Icon_OnMyWay", "@Interface\\RaidFrame\\ReadyCheck-Ready",
+	-- 24 to 29: the other target icons (star, circle, diamond, triangle, moon, square).
+	"@Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", "@Interface\\TargetingFrame\\UI-RaidTargetingIcon_2",
+	"@Interface\\TargetingFrame\\UI-RaidTargetingIcon_3", "@Interface\\TargetingFrame\\UI-RaidTargetingIcon_4",
+	"@Interface\\TargetingFrame\\UI-RaidTargetingIcon_5", "@Interface\\TargetingFrame\\UI-RaidTargetingIcon_6",
 }
 -- Where the painted pictures live: callout-<name>.
 Wheel.ART = "Interface\\AddOns\\MacroStack\\media\\callout-"
@@ -180,8 +184,19 @@ local function Ready()
 		assist = { name = L["Assist"], text = "", say = "none", spot = "ping", ping = "assist", icon = 21 },
 		attack = { name = L["Attack this"], text = "", say = "none", spot = "pingtarget", ping = "attack",
 			icon = 20 },
-		interrupt = { name = L["Interrupt this"], text = L["Interrupt %t"], icon = 7 },
-		cc = { name = L["CC this"], text = L["CC %t"], icon = 10, raid = 5 },
+		-- No target icon for an interrupt, so it is never taken for a crowd control mark.
+		interrupt = { name = L["Interrupt this"], text = L["Interrupt %t"], spot = "pingtarget", ping = "attack",
+			icon = 7 },
+		-- Crowd control wears the marks groups have long used for it: the moon for a sheep and for
+		-- crowd control at large, the square for a trap, the star for a sap, the diamond for a
+		-- banish, the triangle for a shackle, the circle for a sleep. The picture is 23 + the mark.
+		cc = { name = L["CC this"], text = L["CC %t"], icon = 28, raid = 5 },
+		sheep = { name = L["Sheep this"], text = L["Sheep %t"], icon = 28, raid = 5 },
+		trap = { name = L["Trap this"], text = L["Trap %t"], icon = 29, raid = 6 },
+		sap = { name = L["Sap this"], text = L["Sap %t"], icon = 24, raid = 1 },
+		banish = { name = L["Banish this"], text = L["Banish %t"], icon = 26, raid = 3 },
+		shackle = { name = L["Shackle this"], text = L["Shackle %t"], icon = 27, raid = 4 },
+		sleep = { name = L["Sleep this"], text = L["Sleep %t"], icon = 25, raid = 2 },
 		pull = { name = L["Pulling now"], text = L["Pulling now"], icon = 1 },
 		back = { name = L["Back up"], text = L["Back up"], icon = 8 },
 		heal = { name = L["Heal me"], text = L["Heal me"], icon = 5 },
@@ -193,7 +208,8 @@ local function Ready()
 end
 -- The order the page offers them in.
 local QUICK = {
-	"first", "second", "attack", "watch", "onmyway", "assist", "interrupt", "cc", "sight", "stack",
+	"first", "second", "attack", "watch", "onmyway", "assist", "interrupt", "cc", "sheep", "trap", "sap", "banish",
+	"shackle", "sleep", "sight", "stack",
 	"pull", "wait", "back", "heal", "mana", "ready", "pull10", "pull5", "nopull",
 }
 
