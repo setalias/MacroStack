@@ -176,7 +176,7 @@ local function Ready()
 		mana = { name = L["Mana break"], text = L["Mana break"], icon = 6 },
 		watch = { name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 19 },
 		-- Each of the game's pictures keeps the game's own meaning for it.
-		onmyway = { name = L["On my way"], text = "", say = "none", spot = "ping", ping = "onmyway", icon = 22 },
+		onmyway = { name = L["Moving here"], text = "", say = "none", spot = "ping", ping = "onmyway", icon = 22 },
 		assist = { name = L["Assist"], text = "", say = "none", spot = "ping", ping = "assist", icon = 21 },
 		attack = { name = L["Attack this"], text = "", say = "none", spot = "pingtarget", ping = "attack",
 			icon = 20 },
