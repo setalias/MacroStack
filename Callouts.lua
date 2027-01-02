@@ -206,8 +206,8 @@ local function UseSlot(row)
 	b:SetScript("OnReceiveDrag", function()
 		Callouts.Drop(false)
 	end)
-	b:SetScript("OnClick", function(_, button)
-		if button == "RightButton" then
+	b:SetScript("OnClick", function(_, click)
+		if click == "RightButton" then
 			Callouts.ClearUse()
 		else
 			Callouts.Drop(false)
@@ -235,10 +235,10 @@ local MODIFIERS = {
 local MOUSE_KEYS = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
 
 -- The control on the key row: click the button, then press a key or a side mouse button.
--- Escape leaves it as it was. "No key" takes the key away.
+-- Escape leaves it as it was. A right-click takes the key away (the tooltip says so).
 local function KeyControl(row)
 	local box = CreateFrame("Frame", nil, row)
-	box:SetSize(214, 24)
+	box:SetSize(140, 24)
 	local b = Kit.FlatButton(box, "", 140, nil)
 	b:SetPoint("LEFT")
 	local listening = false
@@ -257,7 +257,13 @@ local function KeyControl(row)
 		Stop()
 		Callouts.SetKey(Compat.WithModifiers(key))
 	end
-	b:SetScript("OnClick", function()
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:SetScript("OnClick", function(_, click)
+		if click == "RightButton" then
+			Stop()
+			Callouts.SetKey("")
+			return
+		end
 		if listening then
 			Stop()
 			return
@@ -285,17 +291,21 @@ local function KeyControl(row)
 			Stop()
 		end
 	end)
-	local clear = Kit.FlatButton(box, L["No key"], 66, function()
-		Stop()
-		Callouts.SetKey("")
+	b:HookScript("OnEnter", function()
+		GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Right-click to unbind"], 1, 1, 1)
+		GameTooltip:Show()
 	end)
-	clear:SetPoint("LEFT", b, "RIGHT", 8, 0)
+	b:HookScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
 	box.Refresh = Paint
 	box.Value = function()
 		local wheel = Editing()
 		return wheel and wheel.key
 	end
-	box.button, box.clear = b, clear -- for tests
+	box.button = b -- for tests
+	Callouts.keyBox = box
 	Paint()
 	return box
 end

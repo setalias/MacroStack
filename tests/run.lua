@@ -1048,6 +1048,11 @@ test("callouts page: builds, selects, adds, moves, removes and sets keys", funct
 	eq(C.art.pick, 2, "the ring on the page lights the callout shown")
 	C.SetKey("SHIFT-F")
 	eq(state.keys["SHIFT-F"], "MacroStackWheel1")
+	-- A right-click on the key button takes the key away.
+	C.keyBox.button:GetScript("OnClick")(C.keyBox.button, "RightButton")
+	eq(wheel.key, "")
+	eq(next(state.keys), nil)
+	C.SetKey("SHIFT-F")
 	eq(C.Preview():find("/wm [@cursor] 1", 1, true) ~= nil, true)
 	local second = C.NewWheel()
 	eq(#ns.db.wheels, 2)

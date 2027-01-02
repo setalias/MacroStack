@@ -153,7 +153,7 @@ ns.AddLocale("deDE", {
 	["My wheel"] = "Mein Rad",
 	["New callout"] = "Neue Ansage",
 	["New wheel"] = "Neues Rad",
-	["No key"] = "Keine Taste",
+	["Right-click to unbind"] = "Rechtsklick hebt die Belegung auf",
 	["No key yet. The wheel is off until it has one."] = "Noch keine Taste. Das Rad ist aus, bis es eine hat.",
 	["No wheels"] = "Keine Räder",
 	["None"] = "Keine",
