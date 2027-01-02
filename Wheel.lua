@@ -68,6 +68,9 @@ Wheel.ICONS = {
 	"horn", "flare", "shield", "wait", "heal", "mana", "interrupt", "move",
 	"banner", "sheep", "kill", "sight", "ready", "stack", "timer", "other",
 	"@Interface\\TargetingFrame\\UI-RaidTargetingIcon_7", "@Interface\\TargetingFrame\\UI-RaidTargetingIcon_8",
+	-- The game's own pictures come first wherever it has one for what a callout does.
+	"atlas:Ping_Wheel_Icon_Warning", "atlas:Ping_Wheel_Icon_Attack", "atlas:Ping_Wheel_Icon_Assist",
+	"atlas:Ping_Wheel_Icon_OnMyWay", "@Interface\\RaidFrame\\ReadyCheck-Ready",
 }
 -- Where the painted pictures live: callout-<name>.
 Wheel.ART = "Interface\\AddOns\\MacroStack\\media\\callout-"
@@ -169,12 +172,12 @@ function Wheel.Starter()
 			{ name = L["Line of sight"], text = L["Stay here, I'm pulling the next pack to {mark}"], spot = "marker",
 				icon = 12 },
 			{ name = L["Stack here"], text = L["Stack on {mark}"], spot = "marker", icon = 14 },
-			{ name = L["Kill this first"], text = L["Kill %t first"], spot = "pingtarget", ping = "attack", icon = 11,
+			{ name = L["Kill this first"], text = L["Kill %t first"], spot = "pingtarget", ping = "attack", icon = 18,
 				raid = 8 },
 			{ name = L["Kill this second"], text = L["Kill %t second"], icon = 17, raid = 7 },
 			{ name = L["Wait"], text = L["Wait, don't pull yet"], icon = 4 },
 			{ name = L["Mana break"], text = L["Mana break"], icon = 6 },
-			{ name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 2 },
+			{ name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 19 },
 		},
 	} })
 end
@@ -348,7 +351,7 @@ end
 -- Picture i of Wheel.ICONS as a file: a painted one, or one of the game's own ("@" and its path).
 function Wheel.Picture(i)
 	local name = Wheel.ICONS[i]
-	return name:match("^@(.+)$") or (Wheel.ART .. name)
+	return name:match("^@(.+)$") or (name:find("^atlas:") and name) or (Wheel.ART .. name)
 end
 
 -- A callout's picture: its spell's, item's or macro's own, else the one picked for it.
@@ -366,7 +369,9 @@ function Wheel.Badge(wheel, slice)
 	elseif slice.spot == "marker" then
 		return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. Wheel.MARKERS[wheel.marker].icon
 	elseif slice.spot == "ping" or slice.spot == "pingtarget" then
-		return "atlas:" .. Wheel.PING_ATLAS[slice.ping]
+		-- The ping it sends, unless that is its picture already.
+		local mark = "atlas:" .. Wheel.PING_ATLAS[slice.ping]
+		return mark ~= Wheel.Icon(wheel, slice) and mark or nil
 	end
 	return nil
 end
@@ -376,7 +381,7 @@ end
 -- Callouts the page adds with one click. /countdown is the game's own pull timer.
 function Wheel.QuickAdds()
 	return {
-		{ name = L["Ready check"], extra = "/readycheck", icon = 13 },
+		{ name = L["Ready check"], extra = "/readycheck", icon = 23 },
 		{ name = L["Pull in 10"], extra = "/countdown 10", icon = 15 },
 		{ name = L["Pull in 5"], extra = "/countdown 5", icon = 15 },
 		{ name = L["Cancel pull timer"], extra = "/countdown 0", icon = 4 },

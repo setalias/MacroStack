@@ -1178,9 +1178,13 @@ test("wheel: a spell, an item or a macro on a callout, and the macro is followed
 	-- The starting callouts wear painted pictures, with their marker or ping as a small mark.
 	eq(ns.Wheel.Icon(wheel, wheel.slices[1]), "Interface\\AddOns\\MacroStack\\media\\callout-sight")
 	eq(ns.Wheel.Badge(wheel, wheel.slices[1]), "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6")
-	eq(ns.Wheel.Badge(wheel, wheel.slices[3]), "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
+	-- Where the game has a picture of its own, that is the picture, with no second mark.
+	eq(ns.Wheel.Icon(wheel, wheel.slices[3]), "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[3]), nil, "the skull is its picture already")
 	eq(ns.Wheel.Badge(wheel, wheel.slices[4]), nil, "the cross is its picture already")
-	eq(ns.Wheel.Badge(wheel, wheel.slices[7]), "atlas:Ping_Wheel_Icon_Warning")
+	eq(ns.Wheel.Icon(wheel, wheel.slices[7]), "atlas:Ping_Wheel_Icon_Warning")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[7]), nil)
+	eq(ns.Wheel.Picture(ns.Wheel.QuickAdds()[1].icon), "Interface\\RaidFrame\\ReadyCheck-Ready")
 	eq(ns.Wheel.Badge(wheel, wheel.slices[5]), nil)
 	-- A macro: its text as it is now, without the # lines, and again after it changes.
 	state.macros[#state.macros + 1] = { name = "Burst", body = "#showtooltip\n/cast Bloodlust\n/use 13" }

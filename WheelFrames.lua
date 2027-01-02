@@ -31,7 +31,7 @@ local ring -- the secure frame the snippet moves to the mouse and shows
 local BASE = 1.38 -- how large the ring is drawn at a wheel size of 100%
 -- Air between a picture and its name: some painted ones reach the edge of their square, some
 -- bring room of their own.
-local GAPS = { kill = 5, mana = 1, flare = 1 }
+local GAPS = { kill = 5, mana = 1, flare = 1, ["atlas:Ping_Wheel_Icon_Warning"] = 3 }
 local live -- the ring's pictures
 local catch -- a secure button over the whole screen: the click on a wheel that stayed open
 local buttons = {} -- the secure button of each wheel
@@ -323,7 +323,7 @@ function Wheel.NewArt(parent, click)
 				tile.round:SetShown(own)
 				Compat.SetPicture(tile.badge, Wheel.Badge(wheel, slice), nil, true)
 				local picture = not own and Wheel.ICONS[slice.icon] or ""
-				local gap = (own or picture:sub(1, 1) == "@") and 5 or GAPS[picture] or 3
+				local gap = GAPS[picture] or (own or picture:find("^@") or picture:find("^atlas:")) and 5 or 3
 				tile.name:ClearAllPoints()
 				tile.name:SetPoint("TOP", tile.icon, "BOTTOM", 0, -gap)
 				tile.name:SetText(Kit.EscapeText(slice.name))
@@ -634,13 +634,15 @@ function Wheel.Setup()
 	end
 	-- Wheels saved by the first test builds picked from the old pictures: the starting callouts
 	-- get the painted ones. TODO: take this out before the release.
-	if ns.db.wheelArt ~= 2 then
-		ns.db.wheelArt = 2
+	if ns.db.wheelArt ~= 3 then
+		ns.db.wheelArt = 3
 		local starter = Wheel.Starter()[1].slices
 		local painted = {}
 		for _, slice in ipairs(starter) do
 			painted[slice.name] = slice
 		end
+		local ready = Wheel.QuickAdds()[1]
+		painted[ready.name] = { icon = ready.icon, raid = 0 }
 		for _, wheel in ipairs(ns.db.wheels) do
 			local first, second
 			for i, slice in ipairs(wheel.slices) do

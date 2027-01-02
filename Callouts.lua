@@ -761,7 +761,9 @@ function Callouts.Build(page)
 	page:Cycler(L["Picture"], nil, function()
 		local list = {}
 		for i in ipairs(Wheel.ICONS) do
-			list[i] = { i, ("|T%s:20|t %d"):format(Wheel.Picture(i), i) }
+			local picture = Wheel.Picture(i)
+			local atlas = picture:match("^atlas:(.+)$")
+			list[i] = { i, (atlas and "|A:%s:20:20|a %d" or "|T%s:20|t %d"):format(atlas or picture, i) }
 		end
 		return list
 	end, function()
