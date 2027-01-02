@@ -842,6 +842,7 @@ end)
 local function WheelLogin(state)
 	local ns = Login(state)
 	ns.db.wheels[1].key = "F"
+	ns.db.wheels[1].middle = "none" -- the tests say which way of letting go they are about
 	ns.Wheel.Sync()
 	return ns, ns.db.wheels[1], ns.Wheel.buttons[1]
 end
@@ -851,6 +852,7 @@ test("wheel: the starter wheel is on the middle mouse button; without a key a wh
 	local ns = Login(state)
 	eq(#ns.db.wheels, 1)
 	eq(ns.db.wheels[1].key, "BUTTON3")
+	eq(ns.db.wheels[1].middle, "stay", "a tap leaves it open for a click")
 	eq(state.keys.BUTTON3, "MacroStackWheel1", "over the game's own use of that button")
 	ns.db.wheels[1].key = ""
 	ns.Wheel.Sync()

@@ -155,7 +155,7 @@ end
 
 -- A new wheel with one empty callout and no key.
 function Wheel.NewWheel()
-	return { name = L["My wheel"], key = "", marker = 1, middle = "none", slices = { Wheel.NewSlice() } }
+	return { name = L["My wheel"], key = "", marker = 1, middle = "stay", slices = { Wheel.NewSlice() } }
 end
 
 -- The wheel every account starts with: a tank's callouts on the middle mouse button.
@@ -164,6 +164,7 @@ function Wheel.Starter()
 		name = L["Callouts"],
 		key = "BUTTON3", -- the middle mouse button; the wheel takes it over from the game's "Move and steer"
 		marker = 1,
+		middle = "stay", -- a tap leaves the wheel open for a click
 		slices = {
 			{ name = L["Line of sight"], text = L["Stay here. I'm pulling the next pack to {mark}."], spot = "marker",
 				icon = 12 },
