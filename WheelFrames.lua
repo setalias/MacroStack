@@ -247,7 +247,14 @@ function Wheel.NewArt(parent, click)
 		for i, disc in ipairs(self.well) do
 			local across = dead * 2 + (i == 1 and 2.5 or 0)
 			disc:SetSize(across, across)
-			disc:SetShown(dead > 0 and art.CreateMaskTexture ~= nil)
+		end
+		self.welled = dead > 0 and art.CreateMaskTexture ~= nil
+		self:WellShown(self.pick == 0)
+	end
+	-- The well only shows while the mouse is in it: once a callout is lit, the words have the hub.
+	function art:WellShown(on)
+		for _, disc in ipairs(self.well) do
+			disc:SetShown(on and self.welled == true)
 		end
 	end
 	-- They sit on a frame of their own, so a larger ring can keep its words the same size.
@@ -255,11 +262,11 @@ function Wheel.NewArt(parent, click)
 	art.hub:SetSize(1, 1)
 	art.hub:SetPoint("CENTER")
 	art.title = Kit.Text(art.hub, 12, C.gold)
-	art.title:SetPoint("BOTTOM", art.hub, "CENTER", 0, 3)
+	art.title:SetPoint("CENTER", art.hub, "CENTER", 0, 0)
 	art.title:SetJustifyH("CENTER")
 	art.title:SetWidth(HUB * 2 - 18)
-	art.words = Kit.Text(art.hub, 10, C.text)
-	art.words:SetPoint("TOP", art.hub, "CENTER", 0, -1)
+	art.words = Kit.Text(art.hub, 11, C.text)
+	art.words:SetPoint("CENTER", art.hub, "CENTER", 0, 0)
 	art.words:SetJustifyH("CENTER")
 	art.words:SetWordWrap(true)
 	art.words:SetWidth(HUB * 2 - 22)
@@ -347,21 +354,24 @@ function Wheel.NewArt(parent, click)
 		end
 		self.lit:SetShown(chosen ~= nil and wedge ~= nil)
 		self.pick = pick
-		self.title:SetText(Kit.EscapeText(chosen and chosen.name or idle or (wheel and wheel.name) or ""))
+		-- The hub says one thing. With a callout lit: what the group will read (its name when it
+		-- says nothing). With none lit: the wheel's name, or idle.
 		-- {rtN} is drawn as its marker, the way chat shows it.
 		-- The live wheel names who the key took as target; the page's picture says "your target".
 		if self.live then
 			self.named = Compat.Name("target")
 		end
-		local words = chosen and Kit.EscapeText(Wheel.Shown(wheel, chosen, self.live and self.named)) or ""
-		self.words:SetText((words:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")))
-		-- A name with nothing under it sits in the very middle.
-		self.title:ClearAllPoints()
-		if words == "" then
-			self.title:SetPoint("CENTER", self.hub, "CENTER", 0, 0)
-		else
-			self.title:SetPoint("BOTTOM", self.hub, "CENTER", 0, 3)
+		local words = ""
+		if chosen then
+			words = Kit.EscapeText(Wheel.Shown(wheel, chosen, self.live and self.named))
+			if chosen.say == "none" or words == "" then
+				words = Kit.EscapeText(chosen.name)
+			end
 		end
+		self.words:SetText((words:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")))
+		self.title:SetText(chosen and "" or Kit.EscapeText(idle or (wheel and wheel.name) or ""))
+		self.pick = pick
+		self:WellShown(not chosen)
 	end
 	return art
 end
