@@ -29,7 +29,9 @@ local BUTTON = "MacroStackWheel" -- the secure buttons are MacroStackWheel1, 2, 
 local screen -- a secure frame over the whole screen: the mouse position is read against it
 local ring -- the secure frame the snippet moves to the mouse and shows
 local BASE = 1.2 -- how large the ring is drawn at a wheel size of 100%
-local FULL = { kill = true } -- painted pictures that reach the edge of their square
+-- Air between a picture and its name: some painted ones reach the edge of their square, some
+-- bring room of their own.
+local GAPS = { kill = 5, mana = 1, flare = 1 }
 local live -- the ring's pictures
 local catch -- a secure button over the whole screen: the click on a wheel that stayed open
 local buttons = {} -- the secure button of each wheel
@@ -287,9 +289,8 @@ function Wheel.NewArt(parent, click)
 				tile.icon:SetShown(not own)
 				tile.round:SetShown(own)
 				Compat.SetPicture(tile.badge, Wheel.Badge(wheel, slice), nil, true)
-				-- Pictures that fill their square to the edge get more air above the name.
 				local picture = not own and Wheel.ICONS[slice.icon] or ""
-				local gap = (own or FULL[picture] or picture:sub(1, 1) == "@") and 5 or 1
+				local gap = (own or picture:sub(1, 1) == "@") and 5 or GAPS[picture] or 3
 				tile.name:ClearAllPoints()
 				tile.name:SetPoint("TOP", tile.icon, "BOTTOM", 0, -gap)
 				tile.name:SetText(Kit.EscapeText(slice.name))
