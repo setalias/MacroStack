@@ -260,8 +260,9 @@ function Wheel.NewArt(parent, click)
 		art.tiles[i] = tile
 	end
 
-	-- Draws wheel with callout pick lit.
-	function art:Paint(wheel, pick)
+	-- Draws wheel with callout pick lit. idle (optional) is what the middle says while no callout
+	-- is lit, in place of the wheel's name.
+	function art:Paint(wheel, pick, idle)
 		local n = wheel and #wheel.slices or 0
 		local step = n > 0 and 2 * math.pi / n or 0
 		for i, tile in ipairs(self.tiles) do
@@ -307,7 +308,7 @@ function Wheel.NewArt(parent, click)
 		end
 		self.lit:SetShown(chosen ~= nil and wedge ~= nil)
 		self.pick = pick
-		self.title:SetText(Kit.EscapeText(chosen and chosen.name or (wheel and wheel.name) or ""))
+		self.title:SetText(Kit.EscapeText(chosen and chosen.name or idle or (wheel and wheel.name) or ""))
 		-- {rtN} is drawn as its marker, the way chat shows it.
 		local words = chosen and Kit.EscapeText(Wheel.Message(wheel, chosen)) or ""
 		self.words:SetText((words:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")))
@@ -350,6 +351,7 @@ local function LiveShown(self)
 	FreeMouse()
 	self.wheel = ns.db.wheels[ring:GetAttribute("wheel")]
 	self.ox, self.oy = Mouse()
+	self.open = false
 	self:Paint(self.wheel, 0)
 end
 
@@ -360,8 +362,11 @@ local function LiveUpdate(self)
 		return
 	end
 	local pick = Wheel.Pick(x - self.ox, y - self.oy, #self.wheel.slices, ns.db.wheelDead)
-	if pick ~= self.pick then
-		self:Paint(self.wheel, pick)
+	-- A wheel that stayed open waits for a click: one in the middle calls it off, and says so.
+	local open = ring:GetAttribute("ms-open") ~= nil
+	if pick ~= self.pick or open ~= self.open then
+		self.open = open
+		self:Paint(self.wheel, pick, open and L["Cancel"] or nil)
 	end
 end
 
