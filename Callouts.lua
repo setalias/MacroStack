@@ -672,11 +672,11 @@ function Callouts.Build(page)
 		end,
 	})
 	page:Buttons({
-		{ L["Move counterclockwise"], 170, function()
-			Callouts.Move(-1)
-		end },
 		{ L["Move clockwise"], 130, function()
 			Callouts.Move(1)
+		end },
+		{ L["Move counterclockwise"], 170, function()
+			Callouts.Move(-1)
 		end },
 	})
 	local sliceButtons
