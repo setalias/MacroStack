@@ -198,6 +198,7 @@ function Wheel.NewArt(parent, click)
 	local C = Kit.COLORS
 	local art = CreateFrame("Frame", nil, parent)
 	art:SetSize(SIZE, SIZE)
+	art.shrink = 1 -- pictures and words are drawn at this share of the ring's scale
 	-- The painted ring, and over it the same ring lit, cut down to the picked callout's slice.
 	local base = art:CreateTexture(nil, "BACKGROUND")
 	base:SetTexture(ART .. "ring")
@@ -220,12 +221,16 @@ function Wheel.NewArt(parent, click)
 		art.lines[i] = line
 	end
 	-- The hub: the picked callout's name and what it says.
-	art.title = Kit.Text(art, 12, C.gold)
-	art.title:SetPoint("BOTTOM", art, "CENTER", 0, 3)
+	-- They sit on a frame of their own, so a larger ring can keep its words the same size.
+	art.hub = CreateFrame("Frame", nil, art)
+	art.hub:SetSize(1, 1)
+	art.hub:SetPoint("CENTER")
+	art.title = Kit.Text(art.hub, 12, C.gold)
+	art.title:SetPoint("BOTTOM", art.hub, "CENTER", 0, 3)
 	art.title:SetJustifyH("CENTER")
 	art.title:SetWidth(HUB * 2 - 18)
-	art.words = Kit.Text(art, 10, C.text)
-	art.words:SetPoint("TOP", art, "CENTER", 0, -1)
+	art.words = Kit.Text(art.hub, 10, C.text)
+	art.words:SetPoint("TOP", art.hub, "CENTER", 0, -1)
 	art.words:SetJustifyH("CENTER")
 	art.words:SetWordWrap(true)
 	art.words:SetWidth(HUB * 2 - 22)
@@ -271,7 +276,7 @@ function Wheel.NewArt(parent, click)
 			local line = self.lines[i]
 			if slice then
 				local lit = i == pick
-				local scale = lit and 1.15 or 1
+				local scale = (lit and 1.15 or 1) * self.shrink
 				local x, y = Wheel.Spot(i, n, RADIUS)
 				tile:SetScale(scale)
 				tile:ClearAllPoints()
@@ -320,9 +325,9 @@ function Wheel.NewArt(parent, click)
 		-- A name with nothing under it sits in the very middle.
 		self.title:ClearAllPoints()
 		if words == "" then
-			self.title:SetPoint("CENTER", self, "CENTER", 0, 0)
+			self.title:SetPoint("CENTER", self.hub, "CENTER", 0, 0)
 		else
-			self.title:SetPoint("BOTTOM", self, "CENTER", 0, 3)
+			self.title:SetPoint("BOTTOM", self.hub, "CENTER", 0, 3)
 		end
 	end
 	return art
@@ -451,6 +456,11 @@ local function Frames()
 	ring:Hide()
 	live = Wheel.NewArt(ring)
 	live.live = true
+	-- The ring is drawn larger; its pictures and words keep their size.
+	live.shrink = 1 / BASE
+	live.hub:SetScale(live.shrink)
+	live.title:SetWidth((HUB * 2 - 18) * BASE)
+	live.words:SetWidth((HUB * 2 - 22) * BASE)
 	live:SetAllPoints(ring)
 	live:SetScript("OnShow", LiveShown)
 	live:SetScript("OnUpdate", LiveUpdate)
