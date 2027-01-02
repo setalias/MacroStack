@@ -490,8 +490,9 @@ function Compat.KeyText(key)
 	return key
 end
 
--- What the game's own Key Bindings have on this key, as the game names it, or nil for nothing.
-function Compat.KeyUse(key)
+-- What the game's own Key Bindings have on this key: the action's own name ("MOVEANDSTEER"), or
+-- nil for nothing.
+function Compat.KeyAction(key)
 	if type(_G.GetBindingAction) ~= "function" then
 		return nil
 	end
@@ -499,7 +500,13 @@ function Compat.KeyUse(key)
 	if not action or action == "" then
 		return nil
 	end
-	return ns.String(_G["BINDING_NAME_" .. action]) or action
+	return action
+end
+
+-- The same, as the game names it to the player.
+function Compat.KeyUse(key)
+	local action = Compat.KeyAction(key)
+	return action and (ns.String(_G["BINDING_NAME_" .. action]) or action)
 end
 
 -- The key just pressed with the modifiers held now in front ("SHIFT-F").

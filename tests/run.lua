@@ -857,6 +857,26 @@ test("wheel: the starter wheel is on the middle mouse button; without a key a wh
 	eq(next(state.keys), nil, "no key taken")
 end)
 
+test("wheel: a middle mouse button the player uses is asked for, the game's default is just taken", function()
+	local state = Mock.DefaultState()
+	state.bindings = { BUTTON3 = "MOVEANDSTEER" }
+	local ns = Login(state)
+	eq(ns.db.wheels[1].key, "BUTTON3")
+	eq(ns.db.wheelAsk, nil)
+	state = Mock.DefaultState()
+	state.bindings = { BUTTON3 = "TOGGLEAUTORUN" }
+	ns = Login(state)
+	eq(ns.db.wheels[1].key, "", "not taken without asking")
+	eq(ns.db.wheelAsk, "BUTTON3")
+	eq(next(state.keys), nil)
+	local card = ns.Callouts.AskKey()
+	card.use:GetScript("OnClick")(card.use)
+	eq(ns.db.wheels[1].key, "BUTTON3")
+	eq(state.keys.BUTTON3, "MacroStackWheel1")
+	eq(ns.db.wheelAsk, nil, "asked once")
+	eq(ns.Callouts.AskKey(), nil)
+end)
+
 test("wheel: Pick goes clockwise from the top, and nothing inside the dead zone", function()
 	local ns = Login(Mock.DefaultState())
 	local Pick = ns.Wheel.Pick

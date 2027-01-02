@@ -310,6 +310,84 @@ local function KeyControl(row)
 	return box
 end
 
+-- ----------------------------------------------------------------- the key card
+
+-- On a player's first load the starting wheel wants the middle mouse button. When they have put
+-- something of their own on it, this small card asks once: give the button to the wheel, or
+-- pick another key. Closing it leaves the wheel without a key. ns.db.wheelAsk holds the key
+-- asked about until the card is answered.
+local card
+function Callouts.AskKey()
+	local key = ns.db.wheelAsk
+	if type(key) ~= "string" then
+		return nil
+	end
+	local C = Kit.COLORS
+	if not card then
+		card = CreateFrame("Frame", "MacroStackKeyCard", UIParent)
+		card:SetSize(400, 118)
+		card:SetPoint("CENTER", 0, 180)
+		card:SetFrameStrata("FULLSCREEN_DIALOG")
+		card:EnableMouse(true)
+		card:SetMovable(true)
+		card:RegisterForDrag("LeftButton")
+		card:SetScript("OnDragStart", card.StartMoving)
+		card:SetScript("OnDragStop", card.StopMovingOrSizing)
+		Kit.Tex(card, C.bg):SetAllPoints()
+		local edge = Kit.Tex(card, C.gold, "BORDER")
+		edge:SetPoint("TOPLEFT")
+		edge:SetPoint("BOTTOMLEFT")
+		edge:SetWidth(2)
+		local title = Kit.Text(card, 13, C.gold)
+		title:SetPoint("TOPLEFT", 16, -12)
+		title:SetText("MacroStack")
+		local line = Kit.Gradient(card, "HORIZONTAL", { C.gold[1], C.gold[2], C.gold[3], 0.5 },
+			{ C.gold[1], C.gold[2], C.gold[3], 0 }, "BORDER")
+		line:SetPoint("TOPLEFT", 16, -30)
+		line:SetSize(300, 1)
+		card.words = Kit.Text(card, 12, C.text)
+		card.words:SetPoint("TOPLEFT", 16, -40)
+		card.words:SetWidth(368)
+		card.words:SetWordWrap(true)
+		card.words:SetSpacing(3)
+		local close = CreateFrame("Button", nil, card)
+		close:SetSize(28, 28)
+		close:SetPoint("TOPRIGHT", -2, -2)
+		Kit.DressClose(close, C, 10)
+		close:SetScript("OnClick", function()
+			card:Hide()
+		end)
+		card.use = Kit.PrimaryButton(card, L["Use it for the wheel"], 170, function()
+			local asked = ns.db.wheelAsk
+			ns.db.wheelAsk = nil
+			card:Hide()
+			local wheel = ns.db.wheels[1]
+			if wheel and type(asked) == "string" then
+				Callouts.Select(1)
+				Callouts.SetKey(asked)
+			end
+		end)
+		card.use:SetPoint("BOTTOMLEFT", 16, 12)
+		card.other = Kit.TextLink(card, L["Pick another key"], function()
+			ns.db.wheelAsk = nil
+			card:Hide()
+			ns.Settings.Open("callouts")
+		end)
+		card.other:SetPoint("LEFT", card.use, "RIGHT", 16, 0)
+		-- Closed any other way (the X, Escape): the wheel stays without a key and nobody is asked again.
+		card:SetScript("OnHide", function()
+			ns.db.wheelAsk = nil
+		end)
+		table.insert(_G.UISpecialFrames, "MacroStackKeyCard") -- Escape closes it
+	end
+	local gold = ("|cff%02x%02x%02x"):format(C.gold[1] * 255, C.gold[2] * 255, C.gold[3] * 255)
+	local words = L["Callout wheels open on the %smiddle mouse button|r.\nYours already does: %s%s|r."]
+	card.words:SetText(words:format(gold, gold, Kit.EscapeText(Compat.KeyUse(key) or "")))
+	card:Show()
+	card:Raise()
+	return card
+end
+
 -- ----------------------------------------------------------------- words
 
 local MIDDLE_NAMES = { none = L["Nothing"], top = L["The top callout"], last = L["The last one used"] }

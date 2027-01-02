@@ -195,6 +195,10 @@ local COMMANDS = {
 	[""] = function()
 		ns.Settings.Toggle()
 	end,
+	wheelkey = function() -- shows the card about the middle mouse button again, for a look at it
+		ns.db.wheelAsk = ns.db.wheelAsk or "BUTTON3"
+		ns.Callouts.AskKey()
+	end,
 	apply = function()
 		ns.Print(ns.Report(ns.Stack.Apply()))
 	end,

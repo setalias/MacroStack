@@ -436,7 +436,21 @@ end
 -- At login: the wheels in shape, then onto their keys. The group the player is in decides where
 -- "group" callouts are said, so they are written again when it changes.
 function Wheel.Setup()
-	ns.db.wheels = type(ns.db.wheels) == "table" and Wheel.Clean(ns.db.wheels) or Wheel.Starter()
+	local fresh = type(ns.db.wheels) ~= "table"
+	ns.db.wheels = fresh and Wheel.Starter() or Wheel.Clean(ns.db.wheels)
+	-- The starting wheel sits on the middle mouse button and takes it from the game's own "Move
+	-- and steer". A player who put something else there is asked first (Callouts.AskKey).
+	local start = ns.db.wheels[1]
+	local action = fresh and start and Compat.KeyAction(start.key)
+	if action and action ~= "MOVEANDSTEER" then
+		ns.db.wheelAsk = start.key
+		start.key = ""
+	end
+	if ns.db.wheelAsk then
+		C_Timer.After(4, function()
+			ns.Callouts.AskKey()
+		end)
+	end
 	-- Wheels saved by the first test builds picked from the old pictures: the starting callouts
 	-- get the painted ones. TODO: take this out before the release.
 	if ns.db.wheelArt ~= 2 then
