@@ -224,6 +224,32 @@ function Wheel.NewArt(parent, click)
 		art.lines[i] = line
 	end
 	-- The hub: the picked callout's name and what it says.
+	-- The well in the hub: as wide as the flick distance, so it shows where the mouse picks
+	-- nothing yet (and where a click on an open wheel calls it off). A thin gold rim, dark inside.
+	art.well = {}
+	for i, color in ipairs({ { 0.86, 0.68, 0.30, 0.45 }, { 0.03, 0.03, 0.05, 0.62 } }) do
+		local disc = art:CreateTexture(nil, "ARTWORK", nil, i)
+		disc:SetPoint("CENTER")
+		disc:SetColorTexture(color[1], color[2], color[3], color[4])
+		local mask = art.CreateMaskTexture and art:CreateMaskTexture()
+		if mask then
+			mask:SetTexture(ROUND)
+			mask:SetAllPoints(disc)
+			disc:AddMaskTexture(mask)
+		else
+			disc:Hide()
+		end
+		disc:Hide()
+		art.well[i] = disc
+	end
+	-- Sizes the well for a flick distance of dead (in the ring's own measure); 0 hides it.
+	function art:Well(dead)
+		for i, disc in ipairs(self.well) do
+			local across = dead * 2 + (i == 1 and 2.5 or 0)
+			disc:SetSize(across, across)
+			disc:SetShown(dead > 0 and art.CreateMaskTexture ~= nil)
+		end
+	end
 	-- They sit on a frame of their own, so a larger ring can keep its words the same size.
 	art.hub = CreateFrame("Frame", nil, art)
 	art.hub:SetSize(1, 1)
@@ -537,6 +563,8 @@ function Wheel.Sync()
 	local group = Compat.Group()
 	Wheel.group = group -- the group the macros are written for
 	ring:SetScale(ns.db.wheelScale * BASE)
+	-- The flick distance counts in the screen's measure: turn it into the ring's.
+	live:Well(math.min(ns.db.wheelDead / (ns.db.wheelScale * BASE), HUB - 6))
 	Compat.ClearKeys(screen)
 	for index, wheel in ipairs(ns.db.wheels) do
 		if wheel.key ~= "" and #wheel.slices > 0 then
