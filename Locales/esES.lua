@@ -189,7 +189,6 @@ ns.AddLocale("esES", {
 	["World marker where you aimed"] = "Marcador de mundo donde apuntabas",
 	["Yell"] = "Gritar",
 	["Yellow star"] = "Estrella amarilla",
-	["You are alone: the message shows on your screen only."] = "Estás solo: el mensaje solo sale en tu pantalla.",
 	["Your group (party, raid or instance)"] = "Tu grupo (grupo, banda o estancia)",
 	["{mark} shows the aim marker. %t is your target's name."] = "{mark} muestra el marcador de puntería. %t es el nombre de tu objetivo.",
 	["A quick tap of the key does this."] = "Un toque rápido de la tecla hace esto.",
@@ -210,4 +209,8 @@ ns.AddLocale("esES", {
 	["The top callout"] = "El aviso de arriba",
 	["Wheel size"] = "Tamaño de la rueda",
 	["click one to change it, or drop a spell, item or macro on the wheel"] = "haz clic para cambiar, o suelta un hechizo, objeto o macro en la rueda",
+	["You are alone. World markers need a group, and the message shows on your screen only."] = "Estás solo. Los marcadores de mundo necesitan un grupo, y el mensaje solo sale en tu pantalla.",
+	["Pings are turned off in the game's settings."] = "Los pings están desactivados en los ajustes del juego.",
+	["This game client has no pings."] = "Este cliente del juego no tiene pings.",
+	["The game refused the wheel's key. See /ms help."] = "El juego rechazó la tecla de la rueda. Mira /ms help.",
 })

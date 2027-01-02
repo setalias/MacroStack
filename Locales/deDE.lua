@@ -189,7 +189,6 @@ ns.AddLocale("deDE", {
 	["World marker where you aimed"] = "Weltmarkierung, wohin du gezielt hast",
 	["Yell"] = "Schreien",
 	["Yellow star"] = "Gelber Stern",
-	["You are alone: the message shows on your screen only."] = "Du bist allein: die Nachricht erscheint nur auf deinem Bildschirm.",
 	["Your group (party, raid or instance)"] = "Deine Gruppe (Gruppe, Schlachtzug oder Instanz)",
 	["{mark} shows the aim marker. %t is your target's name."] = "{mark} zeigt die Zielmarkierung. %t ist der Name deines Ziels.",
 	["A quick tap of the key does this."] = "Ein kurzer Tastendruck macht das.",
@@ -210,4 +209,8 @@ ns.AddLocale("deDE", {
 	["The top callout"] = "Die oberste Ansage",
 	["Wheel size"] = "Radgröße",
 	["click one to change it, or drop a spell, item or macro on the wheel"] = "zum Ändern anklicken oder Zauber, Gegenstand oder Makro aufs Rad ziehen",
+	["You are alone. World markers need a group, and the message shows on your screen only."] = "Du bist allein. Weltmarkierungen brauchen eine Gruppe, und die Nachricht erscheint nur auf deinem Bildschirm.",
+	["Pings are turned off in the game's settings."] = "Pings sind in den Spieleinstellungen ausgeschaltet.",
+	["This game client has no pings."] = "Dieser Spielclient hat keine Pings.",
+	["The game refused the wheel's key. See /ms help."] = "Das Spiel hat die Taste des Rads abgelehnt. Siehe /ms help.",
 })

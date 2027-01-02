@@ -418,6 +418,36 @@ function Compat.Group()
 	return nil
 end
 
+-- Whether a macro can ping: "ok", "off" (turned off in the game's settings) or "none" (this
+-- client has no pings).
+function Compat.Pings()
+	-- restricted-ok: only looked at, never called (the game's own /ping calls it from the key)
+	if type(C_Ping) ~= "table" or type(C_Ping.SendMacroPing) ~= "function" then
+		return "none"
+	end
+	if type(C_Ping.IsPingSystemEnabled) == "function" and ns.Known(C_Ping.IsPingSystemEnabled()) == false then
+		return "off"
+	end
+	return "ok"
+end
+
+-- Draws a picture: a file, a file ID, or "atlas:Name" (one of the game's atlases, with fallback
+-- for a client that does not have it).
+function Compat.SetPicture(texture, picture, fallback)
+	local atlas = type(picture) == "string" and picture:match("^atlas:(.+)$")
+	if not atlas then
+		texture:SetTexture(picture)
+		texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	elseif type(C_Texture) == "table" and type(C_Texture.GetAtlasInfo) == "function"
+		and C_Texture.GetAtlasInfo(atlas) then
+		texture:SetTexCoord(0, 1, 0, 1)
+		texture:SetAtlas(atlas)
+	else
+		texture:SetTexture(fallback)
+		texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	end
+end
+
 -- Takes back every key given out in owner's name. Out of combat only.
 function Compat.ClearKeys(owner)
 	if type(_G.ClearOverrideBindings) == "function" then

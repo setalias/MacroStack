@@ -49,6 +49,12 @@ Wheel.MARKERS = {
 
 -- The pings a macro can send.
 Wheel.PINGS = { "warning", "attack", "assist", "onmyway" }
+Wheel.PING_ATLAS = {
+	warning = "Ping_Wheel_Icon_Warning",
+	attack = "Ping_Wheel_Icon_Attack",
+	assist = "Ping_Wheel_Icon_Assist",
+	onmyway = "Ping_Wheel_Icon_OnMyWay",
+}
 local PING_OK = { warning = true, attack = true, assist = true, onmyway = true }
 
 -- Where a callout can be said, and the chat command for it. "group" is whichever of party, raid
@@ -271,12 +277,15 @@ function Wheel.Spot(i, n, radius)
 end
 
 -- A callout's picture: its marker when it drops one, else its spell's, item's or macro's own,
--- else the icon picked for it.
+-- else its ping's, else the icon picked for it. A second value is the picture to fall back on.
 function Wheel.Icon(wheel, slice)
 	if slice.spot == "marker" then
 		return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. Wheel.MARKERS[wheel.marker].icon
 	elseif slice.tex then
 		return slice.tex
+	elseif slice.spot == "ping" or slice.spot == "pingtarget" then
+		-- The game's own ping art where the client has it ("atlas:" names an atlas), else the icon.
+		return "atlas:" .. Wheel.PING_ATLAS[slice.ping], "Interface\\Icons\\" .. Wheel.ICONS[slice.icon]
 	end
 	return "Interface\\Icons\\" .. Wheel.ICONS[slice.icon]
 end

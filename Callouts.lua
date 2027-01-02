@@ -357,8 +357,19 @@ local function Preview()
 	if length > Wheel.MAX_MACRO then
 		lines[#lines + 1] = "|cffff6060" .. L["Too long for the game. Shorten the message."] .. "|r"
 	end
-	if slice.say == "group" and slice.text ~= "" and not group then
-		lines[#lines + 1] = L["You are alone: the message shows on your screen only."]
+	if not group and (slice.spot == "marker" or (slice.say == "group" and slice.text ~= "")) then
+		lines[#lines + 1] = L["You are alone. World markers need a group, and the message shows on your screen only."]
+	end
+	if slice.spot == "ping" or slice.spot == "pingtarget" then
+		local pings = Compat.Pings()
+		if pings == "off" then
+			lines[#lines + 1] = "|cffff6060" .. L["Pings are turned off in the game's settings."] .. "|r"
+		elseif pings == "none" then
+			lines[#lines + 1] = "|cffff6060" .. L["This game client has no pings."] .. "|r"
+		end
+	end
+	if Wheel.broken then
+		lines[#lines + 1] = "|cffff6060" .. L["The game refused the wheel's key. See /ms help."] .. "|r"
 	end
 	if Wheel.Waiting() then
 		lines[#lines + 1] = L["In a fight. Changes reach the key when it ends."]
@@ -601,7 +612,7 @@ function Callouts.Build(page)
 		end
 	end, 90, function()
 		local _, slice = Editing()
-		return slice ~= nil and slice.spot ~= "marker" -- a marker callout wears its marker
+		return slice ~= nil and slice.spot ~= "marker" and not slice.tex -- those wear their own picture
 	end)
 	Callouts.useRow = page:Row(L["Cast, use or run"], L["Drop a spell, an item or a macro here. Right-click empties it."],
 		UseSlot, HasSlice)

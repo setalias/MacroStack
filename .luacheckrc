@@ -18,6 +18,8 @@ read_globals = {
 	"GetMacroSpell",
 	"C_ActionBar",
 	"C_Item",
+	"C_Ping",
+	"C_Texture",
 	"C_Spell",
 	"C_Timer",
 	"ClearCursor",

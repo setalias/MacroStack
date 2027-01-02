@@ -161,7 +161,7 @@ function Wheel.NewArt(parent, click)
 				tile:SetScale(scale)
 				tile:ClearAllPoints()
 				tile:SetPoint("CENTER", self, "CENTER", x / scale, y / scale) -- offsets count in the tile's own scale
-				tile.icon:SetTexture(Wheel.Icon(wheel, slice))
+				Compat.SetPicture(tile.icon, Wheel.Icon(wheel, slice))
 				tile.name:SetText(Kit.EscapeText(slice.name))
 				tile:SetAlpha((pick == 0 or lit) and 1 or 0.55)
 				tile.glow:SetShown(lit)
@@ -277,7 +277,13 @@ local function Button(index)
 		b:SetAttribute("ms-wheel", index)
 		_G.SecureHandlerSetFrameRef(b, "screen", screen)
 		_G.SecureHandlerSetFrameRef(b, "ring", ring)
-		_G.SecureHandlerWrapScript(b, "OnClick", screen, SNIPPET)
+		-- An early Forever build could not compile secure snippets at all: say so instead of
+		-- breaking the login.
+		local ok, err = pcall(_G.SecureHandlerWrapScript, b, "OnClick", screen, SNIPPET)
+		if not ok then
+			Wheel.broken = true
+			ns.Fault("wheel: " .. tostring(err))
+		end
 		b:HookScript("OnClick", function(self, _, down)
 			if not down then
 				Wheel.Released(index, self:GetAttribute("ms-pick"))
