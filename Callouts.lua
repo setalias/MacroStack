@@ -381,8 +381,7 @@ function Callouts.AskKey()
 		end)
 		table.insert(_G.UISpecialFrames, "MacroStackKeyCard") -- Escape closes it
 	end
-	-- The two lines. \1 and \2 stand around the words in bold. The game's font has no bold, so
-	-- those words are drawn twice, a hair apart.
+	-- The two lines. \1 and \2 stand around the words that stand out, in a pale yellow.
 	local use = (Compat.KeyUse(key) or L["nothing"]):lower()
 	local lines = {
 		L["callout wheel is bound to %smiddle mouse click%s by default"]:format("\1", "\2"),
@@ -408,7 +407,12 @@ function Callouts.AskKey()
 					run[2]:ClearAllPoints()
 					run[2]:SetPoint("LEFT", run[1], "LEFT", 0.6, 0)
 					run[2]:SetText(text)
-					run[2]:SetShown(part[2])
+					run[2]:Hide() -- the doubled drawing (a bold of sorts) is out: a pale yellow marks them
+					if part[2] then
+						run[1]:SetTextColor(1, 0.93, 0.68)
+					else
+						run[1]:SetTextColor(C.text[1], C.text[2], C.text[3])
+					end
 					x = x + (ns.Number(run[1]:GetStringWidth()) or 0)
 				end
 			end
