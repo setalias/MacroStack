@@ -184,7 +184,9 @@ function Wheel.NewArt(parent, click)
 		local chosen = wheel and wheel.slices[pick]
 		self.pick = pick
 		self.title:SetText(Kit.EscapeText(chosen and chosen.name or (wheel and wheel.name) or ""))
-		self.words:SetText(chosen and Kit.EscapeText(Wheel.Message(wheel, chosen)) or "")
+		-- {rtN} is drawn as its marker, the way chat shows it.
+		local words = chosen and Kit.EscapeText(Wheel.Message(wheel, chosen)) or ""
+		self.words:SetText((words:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")))
 	end
 	return art
 end
