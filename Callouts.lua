@@ -635,6 +635,7 @@ function Callouts.BuildOptions(page)
 	end, function(v)
 		return ("%d%%"):format(v)
 	end)
+	page:Toggle("wheelNames", L["Names on the wheel"], L["Each callout's name under its picture."])
 	page:Slider(L["Flick distance"], L["How far the mouse moves before a callout is picked."], 12, 60, 2, function()
 		return ns.db.wheelDead
 	end, function(v)

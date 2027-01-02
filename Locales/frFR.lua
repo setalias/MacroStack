@@ -196,6 +196,8 @@ ns.AddLocale("frFR", {
 	["Cancel pull timer"] = "Annuler le compte à rebours",
 	["Cast, use or run"] = "Lancer, utiliser ou exécuter",
 	["Drop a spell, an item or a macro here. Right-click empties it."] = "Déposez ici un sort, un objet ou une macro. Clic droit pour vider.",
+	["Names on the wheel"] = "Noms sur la roue",
+	["Each callout's name under its picture."] = "Le nom de chaque annonce sous son image.",
 	["Flick distance"] = "Distance du geste",
 	["How far the mouse moves before a callout is picked."] = "La distance que parcourt la souris avant qu'une annonce soit choisie.",
 	["Let go in the middle"] = "Relâcher au milieu",

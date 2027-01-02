@@ -60,6 +60,7 @@ local DEFAULTS = {
 	autoConvert = false, -- spells put on the bars later get their macro on their own
 	minimapHide = false,
 	wheelScale = 1, -- callout wheels: how large the ring is drawn
+	wheelNames = true, -- each callout's name under its picture
 	wheelDead = 28, -- and how far the mouse has to move before a callout is picked
 }
 ns.DEFAULTS = DEFAULTS

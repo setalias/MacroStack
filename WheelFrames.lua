@@ -194,6 +194,11 @@ function Wheel.NewArt(parent, click)
 				tile.round:SetShown(own)
 				Compat.SetPicture(tile.badge, Wheel.Badge(wheel, slice), nil, true)
 				tile.name:SetText(Kit.EscapeText(slice.name))
+				-- Without its name a picture sits in the middle of the band.
+				local named = ns.db.wheelNames ~= false
+				tile.name:SetShown(named)
+				tile.icon:ClearAllPoints()
+				tile.icon:SetPoint("TOP", tile, "TOP", 0, named and 0 or -7)
 				tile:SetAlpha((pick == 0 or lit) and 1 or 0.7)
 				local color = lit and C.gold or C.text
 				tile.name:SetTextColor(color[1], color[2], color[3])

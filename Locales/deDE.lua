@@ -196,6 +196,8 @@ ns.AddLocale("deDE", {
 	["Cancel pull timer"] = "Pull-Timer abbrechen",
 	["Cast, use or run"] = "Wirken, benutzen oder ausführen",
 	["Drop a spell, an item or a macro here. Right-click empties it."] = "Zieh einen Zauber, einen Gegenstand oder ein Makro hierher. Rechtsklick leert es.",
+	["Names on the wheel"] = "Namen auf dem Rad",
+	["Each callout's name under its picture."] = "Der Name jedes Zurufs unter seinem Bild.",
 	["Flick distance"] = "Bewegungsweite",
 	["How far the mouse moves before a callout is picked."] = "Wie weit sich die Maus bewegt, bevor eine Ansage gewählt wird.",
 	["Let go in the middle"] = "In der Mitte loslassen",
