@@ -251,6 +251,13 @@ function Wheel.Message(wheel, slice)
 	return (slice.text:gsub("{mark}", "{rt" .. icon .. "}"))
 end
 
+-- The message as a player reads it on the wheel: %t is the name it will say (target, when known),
+-- else plain words for it.
+function Wheel.Shown(wheel, slice, target)
+	local name = type(target) == "string" and target ~= "" and target or L["your target"]
+	return (Wheel.Message(wheel, slice):gsub("%%[tT]", (name:gsub("%%", "%%%%"))))
+end
+
 -- The lines a callout's spell, item or macro adds. macroBody(name) gives a macro's text as it is
 -- now, so a wheel follows its macro when that changes (MacroStack's own included).
 local function UseLines(use, macroBody, lines)

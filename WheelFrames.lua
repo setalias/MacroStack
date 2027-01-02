@@ -310,7 +310,11 @@ function Wheel.NewArt(parent, click)
 		self.pick = pick
 		self.title:SetText(Kit.EscapeText(chosen and chosen.name or idle or (wheel and wheel.name) or ""))
 		-- {rtN} is drawn as its marker, the way chat shows it.
-		local words = chosen and Kit.EscapeText(Wheel.Message(wheel, chosen)) or ""
+		-- The live wheel names who the key took as target; the page's picture says "your target".
+		if self.live then
+			self.named = Compat.Name("target")
+		end
+		local words = chosen and Kit.EscapeText(Wheel.Shown(wheel, chosen, self.live and self.named)) or ""
 		self.words:SetText((words:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")))
 	end
 	return art
@@ -411,7 +415,8 @@ function Wheel.Released(index, pick, button)
 	end
 	local text
 	if slice.say == "group" and slice.text ~= "" then
-		text = Wheel.Message(wheel, slice):gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")
+		text = Wheel.Shown(wheel, slice, live and live.named)
+		text = text:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")
 	elseif slice.spot == "marker" then
 		text = slice.name
 	end
@@ -437,6 +442,7 @@ local function Frames()
 	ring:SetPoint("CENTER")
 	ring:Hide()
 	live = Wheel.NewArt(ring)
+	live.live = true
 	live:SetAllPoints(ring)
 	live:SetScript("OnShow", LiveShown)
 	live:SetScript("OnUpdate", LiveUpdate)

@@ -400,6 +400,13 @@ end
 
 -- ----------------------------------------------------------------- groups and keys (callout wheels)
 
+-- The name of a unit, or nil when there is none or the game hides it.
+function Compat.Name(unit)
+	local ok, name = pcall(UnitName, unit)
+	name = ok and ns.String(name) or nil
+	return name and name ~= "" and name or nil
+end
+
 -- The group the player is in: "instance" (a group the game put together), "raid", "party", or
 -- nil when alone.
 function Compat.Group()

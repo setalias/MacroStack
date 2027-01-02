@@ -1260,6 +1260,18 @@ test("wheel: a share code brings the whole wheel over, without the key", functio
 	ns.Settings.Toggle()
 end)
 
+test("wheel: the middle never shows %t, it names the target or says your target", function()
+	local state = Mock.DefaultState()
+	local ns, wheel = WheelLogin(state)
+	local slice = { text = "Kill %t first. {mark}" }
+	eq(ns.Wheel.Shown(wheel, slice), "Kill your target first. {rt" .. ns.Wheel.MARKERS[wheel.marker].icon .. "}")
+	eq(ns.Wheel.Shown(wheel, { text = "Kill %t." }, "Defias 100% Thug"), "Kill Defias 100% Thug.")
+	eq(ns.Wheel.Message(wheel, { text = "Kill %t." }), "Kill %t.", "the chat line keeps %t for the game")
+	state.names = { target = "Kobold" }
+	eq(ns.Compat.Name("target"), "Kobold")
+	eq(ns.Compat.Name("focus"), nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
