@@ -345,11 +345,12 @@ function Callouts.AskKey()
 			{ C.gold[1], C.gold[2], C.gold[3], 0 }, "BORDER")
 		line:SetPoint("TOPLEFT", 16, -30)
 		line:SetSize(300, 1)
-		card.words = Kit.Text(card, 12, C.text)
-		card.words:SetPoint("TOPLEFT", 16, -40)
-		card.words:SetWidth(368)
-		card.words:SetWordWrap(true)
-		card.words:SetSpacing(3)
+		card.rows = { CreateFrame("Frame", nil, card), CreateFrame("Frame", nil, card) }
+		for i, row in ipairs(card.rows) do
+			row:SetSize(10, 16)
+			row:SetPoint("TOPLEFT", 16, -22 - i * 18)
+			row.runs = {}
+		end
 		local close = CreateFrame("Button", nil, card)
 		close:SetSize(28, 28)
 		close:SetPoint("TOPRIGHT", -2, -2)
@@ -380,9 +381,45 @@ function Callouts.AskKey()
 		end)
 		table.insert(_G.UISpecialFrames, "MacroStackKeyCard") -- Escape closes it
 	end
-	local gold = ("|cff%02x%02x%02x"):format(C.gold[1] * 255, C.gold[2] * 255, C.gold[3] * 255)
-	local words = L["Callout wheels open on the %smiddle mouse button|r.\nYou have middle mouse bound to: %s%s|r"]
-	card.words:SetText(words:format(gold, gold, Kit.EscapeText(Compat.KeyUse(key) or L["Nothing"])))
+	-- The two lines. \1 and \2 stand around the words in bold. The game's font has no bold, so
+	-- those words are drawn twice, a hair apart.
+	local use = (Compat.KeyUse(key) or L["nothing"]):lower()
+	local lines = {
+		L["callout wheel is bound to %smiddle mouse click%s by default"]:format("\1", "\2"),
+		L["you have middle mouse bound to: %s"]:format("\1" .. use .. "\2"),
+	}
+	local widest = 0
+	for i, row in ipairs(card.rows) do
+		local n, x = 0, 0
+		for plain, bold in (lines[i] .. "\1\2"):gmatch("([^\1]*)\1([^\2]*)\2") do
+			for _, part in ipairs({ { plain, false }, { bold, true } }) do
+				if part[1] ~= "" then
+					n = n + 1
+					local run = row.runs[n]
+					if not run then
+						run = { Kit.Text(row, 12, C.text), Kit.Text(row, 12, C.text) }
+						row.runs[n] = run
+					end
+					local text = Kit.EscapeText(part[1])
+					run[1]:ClearAllPoints()
+					run[1]:SetPoint("LEFT", row, "LEFT", x, 0)
+					run[1]:SetText(text)
+					run[1]:Show()
+					run[2]:ClearAllPoints()
+					run[2]:SetPoint("LEFT", run[1], "LEFT", 0.6, 0)
+					run[2]:SetText(text)
+					run[2]:SetShown(part[2])
+					x = x + (ns.Number(run[1]:GetStringWidth()) or 0)
+				end
+			end
+		end
+		for extra = n + 1, #row.runs do
+			row.runs[extra][1]:Hide()
+			row.runs[extra][2]:Hide()
+		end
+		widest = math.max(widest, x)
+	end
+	card:SetWidth(math.max(400, widest + 32))
 	card:Show()
 	card:Raise()
 	return card
