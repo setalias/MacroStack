@@ -523,12 +523,12 @@ end
 -- ----------------------------------------------------------------- the page
 
 -- A flat button that asks for a second click within a few seconds before it runs.
-local function TwoClicks(item, i, label, run)
+local function TwoClicks(item, i, label, run, confirm)
 	return function()
 		local b = item().buttons[i]
 		if not b.armed then
 			b.armed = true
-			b.label:SetText(L["Click again"])
+			b.label:SetText(confirm or L["Click again"])
 			C_Timer.After(3, function()
 				b.armed = nil
 				b.label:SetText(label)
@@ -671,15 +671,6 @@ function Callouts.Build(page)
 			return y + 6 + Wheel.SIZE + 8
 		end,
 	})
-	local sliceButtons
-	sliceButtons = page:Buttons({
-		{ L["Add to wheel"], 120, function()
-			Callouts.NewSlice()
-		end },
-		{ L["Remove from wheel"], 150, TwoClicks(function()
-			return sliceButtons
-		end, 2, L["Remove from wheel"], Callouts.DeleteSlice) },
-	})
 	page:Buttons({
 		{ L["Move counterclockwise"], 170, function()
 			Callouts.Move(-1)
@@ -687,6 +678,12 @@ function Callouts.Build(page)
 		{ L["Move clockwise"], 130, function()
 			Callouts.Move(1)
 		end },
+	})
+	local sliceButtons
+	sliceButtons = page:Buttons({
+		{ L["Remove from wheel"], 220, TwoClicks(function()
+			return sliceButtons
+		end, 1, L["Remove from wheel"], Callouts.DeleteSlice, L["Click again to confirm remove"]) },
 	})
 
 	-- The ready-made callouts, under a line that says what they are, or that the wheel is full.
@@ -709,6 +706,11 @@ function Callouts.Build(page)
 	page:Buttons(quick)
 
 	page:Section(L["Callout"])
+	page:Buttons({
+		{ L["Add to wheel"], 120, function()
+			Callouts.NewSlice()
+		end },
+	})
 	SliceEdit(page, L["Name"], nil, "name", 170, 24)
 	SliceEdit(page, L["Message"], L["{mark} shows the aim marker. %t is your target's name."], "text", 300, Wheel.MAX_TEXT)
 	page:Dropdown(L["Say it in"], nil, function()

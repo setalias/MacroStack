@@ -208,6 +208,7 @@ ns.AddLocale("frFR", {
 	["Move counterclockwise"] = "Sens antihoraire",
 	["The wheel is full (%d). Remove one to add another."] = "La roue est pleine (%d). Retirez-en une pour en ajouter une autre.",
 	["Ready-made callouts. Click one to add it to the wheel:"] = "Annonces toutes prêtes. Cliquez pour en ajouter une à la roue :",
+	["Click again to confirm remove"] = "Cliquez encore pour confirmer",
 	["Flick distance"] = "Distance du geste",
 	["How far the mouse moves before a callout is picked."] = "La distance que parcourt la souris avant qu'une annonce soit choisie.",
 	["Let go in the middle"] = "Relâcher au milieu",
