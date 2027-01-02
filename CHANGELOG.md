@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Callout wheels. Hold a key and your callouts open in a ring around the mouse. Move toward one and let go: it is said in chat and marked in the world in one go. Works in a fight.
+- A world marker lands where you aimed when you pressed the key, not where the mouse ended up after picking.
+- A callout can say a line in your group's chat, drop a world marker, ping the ground or your target, and run one macro line of your own.
+- A starting wheel for tanks: Line of sight, Stack here, Kill this first, Wait, Mana break, Watch out. It is off until you give it a key on the new Callouts page.
+
 ## 0.3.1
 
 ### Changed

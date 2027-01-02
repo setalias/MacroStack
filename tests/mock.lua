@@ -205,7 +205,66 @@ local function Install(state)
 		function f:GetAttribute(k)
 			return self.attributes[k]
 		end
+		-- Secure frames (callout wheels): frame refs, the wrapped click snippet, hooks, and the
+		-- mouse position against a screen 1000 wide and 1000 high.
+		f.refs, f.hooks = {}, {}
+		function f:GetFrameRef(label)
+			return self.refs[label]
+		end
+		function f:HookScript(script, fn)
+			self.hooks[script] = fn
+		end
+		if template == "SecureHandlerBaseTemplate" then
+			function f:GetWidth()
+				return 1000
+			end
+			function f:GetHeight()
+				return 1000
+			end
+			function f:GetMousePosition()
+				local m = state.mouse or { 500, 500 }
+				return m[1] / 1000, m[2] / 1000
+			end
+			function f:GetEffectiveScale()
+				return 1
+			end
+		end
 		return f
+	end
+	_G.SecureHandlerSetFrameRef = function(frame, label, ref)
+		frame.refs[label] = ref
+	end
+	_G.SecureHandlerWrapScript = function(frame, script, _, body)
+		frame.wrap = { script = script, body = body }
+	end
+	state.keys = {}
+	_G.ClearOverrideBindings = function()
+		assert(not state.combat, "bindings cannot change in combat")
+		state.keys = {}
+	end
+	_G.SetOverrideBindingClick = function(_, _, key, button)
+		assert(not state.combat, "bindings cannot change in combat")
+		state.keys[key] = button
+	end
+	_G.LE_PARTY_CATEGORY_INSTANCE = 2
+	_G.IsInGroup = function(category)
+		if category == 2 then
+			return state.group == "instance"
+		end
+		return state.group ~= nil
+	end
+	_G.IsInRaid = function()
+		return state.group == "raid"
+	end
+	_G.GetCursorPosition = function()
+		local m = state.mouse or { 500, 500 }
+		return m[1], m[2]
+	end
+	_G.GetBindingText = function(key)
+		return key
+	end
+	_G.GetBindingAction = function(key)
+		return state.bindings and state.bindings[key] or ""
 	end
 	_G.UIParent = NewFrame("Frame", "UIParent")
 	_G.UISpecialFrames = {}
@@ -382,6 +441,23 @@ local function Install(state)
 	_G.LibStub = nil
 	_G.MacroStackDB = state.savedDB
 	_G.MacroStackCharDB = state.savedChar
+end
+
+-- Presses (down = true) or lets go of the key that clicks a secure button: runs the snippet
+-- wrapped around its click the way the game would, then "runs" the macro the button holds when
+-- the button acts on that half of the click, then the addon's own hook. Returns the macro run
+-- (nil when the button did not act).
+function Mock.Click(button, down)
+	local run = assert(loadstring("local self, button, down = ...\n" .. button.wrap.body))
+	run(button, "LeftButton", down)
+	local ran
+	if (button.attributes.useOnKeyDown and true or false) == down and button.attributes.type == "macro" then
+		ran = button.attributes.macrotext
+	end
+	if button.hooks.OnClick then
+		button.hooks.OnClick(button, "LeftButton", down)
+	end
+	return ran
 end
 
 -- The TOC's files, in order.

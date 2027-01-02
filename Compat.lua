@@ -375,3 +375,77 @@ function Compat.Pick(clauses)
 	local name = ns.String(UnitName(unit))
 	return name and name ~= "" and name or nil
 end
+
+-- ----------------------------------------------------------------- groups and keys (callout wheels)
+
+-- The group the player is in: "instance" (a group the game put together), "raid", "party", or
+-- nil when alone.
+function Compat.Group()
+	local inGroup, inRaid = _G.IsInGroup, _G.IsInRaid
+	if type(inGroup) ~= "function" then
+		return nil
+	end
+	local instance = _G.LE_PARTY_CATEGORY_INSTANCE
+	if instance and ns.Known(inGroup(instance)) == true then
+		return "instance"
+	elseif type(inRaid) == "function" and ns.Known(inRaid()) == true then
+		return "raid"
+	elseif ns.Known(inGroup()) == true then
+		return "party"
+	end
+	return nil
+end
+
+-- Takes back every key given out in owner's name. Out of combat only.
+function Compat.ClearKeys(owner)
+	if type(_G.ClearOverrideBindings) == "function" then
+		_G.ClearOverrideBindings(owner)
+	end
+end
+
+-- Makes key click the button with this name, on the way down and up, in owner's name. The key's
+-- own binding stays as it is underneath and comes back when the wheel lets go of the key. Out of
+-- combat only.
+function Compat.SetKey(owner, key, button)
+	if type(_G.SetOverrideBindingClick) == "function" then
+		_G.SetOverrideBindingClick(owner, false, key, button, "LeftButton")
+	end
+end
+
+-- A key as the game shows it ("Shift-F"), or nil for none.
+function Compat.KeyText(key)
+	if type(key) ~= "string" or key == "" then
+		return nil
+	end
+	if type(_G.GetBindingText) == "function" then
+		return ns.String(_G.GetBindingText(key)) or key
+	end
+	return key
+end
+
+-- What the game's own Key Bindings have on this key, as the game names it, or nil for nothing.
+function Compat.KeyUse(key)
+	if type(_G.GetBindingAction) ~= "function" then
+		return nil
+	end
+	local action = ns.String(_G.GetBindingAction(key))
+	if not action or action == "" then
+		return nil
+	end
+	return ns.String(_G["BINDING_NAME_" .. action]) or action
+end
+
+-- The key just pressed with the modifiers held now in front ("SHIFT-F").
+function Compat.WithModifiers(key)
+	local out = key
+	if IsShiftKeyDown() then
+		out = "SHIFT-" .. out
+	end
+	if IsControlKeyDown() then
+		out = "CTRL-" .. out
+	end
+	if IsAltKeyDown() then
+		out = "ALT-" .. out
+	end
+	return out
+end

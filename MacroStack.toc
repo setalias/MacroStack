@@ -33,4 +33,7 @@ Locales\esES.lua
 Compat.lua
 Stack.lua
 Bars.lua
+Wheel.lua
+WheelFrames.lua
+Callouts.lua
 Settings.lua

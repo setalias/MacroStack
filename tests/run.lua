@@ -836,6 +836,201 @@ test("card: the rows below it stay below it when the page is laid out again", fu
 	Bars.selected = nil
 end)
 
+-- ---------------------------------------------------------------- callout wheels
+
+-- Logs in with the starter wheel on the F key.
+local function WheelLogin(state)
+	local ns = Login(state)
+	ns.db.wheels[1].key = "F"
+	ns.Wheel.Sync()
+	return ns, ns.db.wheels[1], ns.Wheel.buttons[1]
+end
+
+test("wheel: the starter wheel has no key and takes none", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	eq(#ns.db.wheels, 1)
+	eq(ns.db.wheels[1].key, "")
+	eq(next(state.keys), nil, "no key taken")
+	eq(ns.Wheel.buttons[1], nil, "no button made")
+end)
+
+test("wheel: Pick goes clockwise from the top, and nothing inside the dead zone", function()
+	local ns = Login(Mock.DefaultState())
+	local Pick = ns.Wheel.Pick
+	eq(Pick(0, 10, 4), 0, "too close")
+	eq(Pick(0, 100, 4), 1, "up")
+	eq(Pick(100, 0, 4), 2, "right")
+	eq(Pick(0, -100, 4), 3, "down")
+	eq(Pick(-100, 0, 4), 4, "left")
+	eq(Pick(-10, 100, 4), 1, "just left of up is still the top one")
+	eq(Pick(60, 60, 6), 2)
+	eq(Pick(0, 100, 1), 1)
+	for i = 1, 8 do
+		local x, y = ns.Wheel.Spot(i, 8, 100)
+		eq(Pick(x, y, 8), i, "a callout's own spot picks it")
+	end
+end)
+
+test("wheel: Build writes marker, ping, chat and the extra line", function()
+	local ns = Login(Mock.DefaultState())
+	local wheel = ns.Wheel.Starter()[1]
+	eq(ns.Wheel.PressMacro(wheel), "/wm [@cursor] 1")
+	eq(ns.Wheel.CancelMacro(wheel), "/cwm 1")
+	eq(ns.Wheel.Build(wheel, wheel.slices[1], "party"), "/p Stay here. I'm pulling the next pack to {rt6}.")
+	eq(ns.Wheel.Build(wheel, wheel.slices[3], "raid"), "/cwm 1\n/ping [@target] attack\n/raid Kill %t first.")
+	eq(ns.Wheel.Build(wheel, wheel.slices[4], nil), "/cwm 1", "alone: nothing is said")
+	eq(ns.Wheel.Build(wheel, wheel.slices[6], "instance"), "/cwm 1\n/ping [@cursor] warning")
+	wheel.slices[4].say, wheel.slices[4].extra = "yell", "/readycheck"
+	eq(ns.Wheel.Build(wheel, wheel.slices[4], nil), "/cwm 1\n/y Wait, don't pull yet.\n/readycheck")
+	-- A wheel without marker callouts drops and clears nothing.
+	for _, slice in ipairs(wheel.slices) do
+		slice.spot = "none"
+	end
+	eq(ns.Wheel.PressMacro(wheel), "")
+	eq(ns.Wheel.Build(wheel, wheel.slices[5], "party"), "/p Mana break.")
+end)
+
+test("wheel: Clean repairs a damaged save", function()
+	local ns = Login(Mock.DefaultState())
+	local wheels = ns.Wheel.Clean({ "junk", { name = 5, key = 7, marker = 99, slices = { { text = "a\nb", say = "x", spot = 3, icon = 400 }, "junk" } } })
+	eq(#wheels, 1)
+	eq(wheels[1].key, "")
+	eq(wheels[1].marker, 1)
+	eq(#wheels[1].slices, 1)
+	local slice = wheels[1].slices[1]
+	eq(slice.text, "a b")
+	eq(slice.say, "group")
+	eq(slice.spot, "none")
+	eq(slice.icon, 1)
+end)
+
+test("wheel: key down drops the marker, a flick picks the callout, key up says it", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local _, _, button = WheelLogin(state)
+	eq(state.keys.F, "MacroStackWheel1")
+	state.mouse = { 400, 300 }
+	eq(Mock.Click(button, true), "/wm [@cursor] 1", "the marker lands where the mouse was on the press")
+	eq(_G.MacroStackWheelRing:IsShown(), true)
+	state.mouse = { 400, 400 } -- straight up: callout 1
+	eq(Mock.Click(button, false), "/p Stay here. I'm pulling the next pack to {rt6}.")
+	eq(_G.MacroStackWheelRing:IsShown(), false)
+	-- Down and to the right of the press: callout 3 of 6, which has no marker, so it goes again.
+	state.mouse = { 100, 100 }
+	Mock.Click(button, true)
+	state.mouse = { 180, 50 }
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/p Kill %t first.")
+end)
+
+test("wheel: letting go in the middle takes the marker away and says nothing", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, _, button = WheelLogin(state)
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	state.mouse = { 405, 303 }
+	eq(Mock.Click(button, false), "/cwm 1")
+	eq(ns.Wheel.last, nil)
+	-- A release with no press before it (the key was held through a reload) does nothing at all.
+	eq(Mock.Click(button, false), "")
+end)
+
+test("wheel: the snippet and Wheel.Pick agree all the way round", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, wheel, button = WheelLogin(state)
+	for n = 1, 8 do
+		wheel.slices = {}
+		for i = 1, n do
+			wheel.slices[i] = ns.Wheel.NewSlice()
+		end
+		ns.Wheel.Sync()
+		for step = 0, 71 do
+			local angle = step * math.pi / 36 + 0.01
+			local dx, dy = 90 * math.sin(angle), 90 * math.cos(angle)
+			state.mouse = { 500, 500 }
+			Mock.Click(button, true)
+			state.mouse = { 500 + dx, 500 + dy }
+			Mock.Click(button, false)
+			eq(button:GetAttribute("ms-pick"), ns.Wheel.Pick(dx, dy, n), ("n %d step %d"):format(n, step))
+		end
+	end
+end)
+
+test("wheel: alone, a group callout shows on your own screen", function()
+	local state = Mock.DefaultState()
+	local _, _, button = WheelLogin(state)
+	state.mouse = { 500, 500 }
+	Mock.Click(button, true)
+	state.mouse = { 500, 600 }
+	eq(Mock.Click(button, false), "", "nothing to say it in")
+	eq(Mock.errors[#Mock.errors], "Stay here. I'm pulling the next pack to {rt6}.")
+end)
+
+test("wheel: the chat follows the group, and a change in a fight waits", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, wheel, button = WheelLogin(state)
+	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/p Mana break.")
+	state.group = "raid"
+	Mock.Fire("GROUP_ROSTER_UPDATE")
+	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/raid Mana break.")
+	state.combat = true
+	wheel.slices[5].text = "Drinking."
+	eq(ns.Wheel.Sync(), false)
+	eq(ns.Wheel.Waiting(), true)
+	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/raid Mana break.", "untouched in the fight")
+	state.combat = false
+	Mock.Fire("PLAYER_REGEN_ENABLED")
+	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/raid Drinking.")
+	eq(ns.Wheel.Waiting(), false)
+end)
+
+test("wheel: a callout too long for the game does nothing instead of half a macro", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, wheel, button = WheelLogin(state)
+	wheel.slices[5].text = ("x"):rep(180)
+	wheel.slices[5].extra = ("y"):rep(120)
+	ns.Wheel.Sync()
+	eq(button:GetAttribute("ms-m5"), "/cwm 1")
+end)
+
+test("callouts page: builds, selects, adds, moves, removes and sets keys", function()
+	local state = Mock.DefaultState()
+	local ns = Login(state)
+	ns.Settings.Open("callouts")
+	local C = ns.Callouts
+	local wheel = C.Editing()
+	eq(wheel.name, "Callouts")
+	C.Select(nil, 2)
+	eq(C.art.pick, 2, "the ring on the page lights the callout shown")
+	C.SetKey("SHIFT-F")
+	eq(state.keys["SHIFT-F"], "MacroStackWheel1")
+	eq(C.Preview():find("/wm [@cursor] 1", 1, true) ~= nil, true)
+	local second = C.NewWheel()
+	eq(#ns.db.wheels, 2)
+	C.SetKey("SHIFT-F")
+	eq(wheel.key, "", "a key moves to the wheel that takes it")
+	eq(second.key, "SHIFT-F")
+	eq(state.keys["SHIFT-F"], "MacroStackWheel2")
+	C.NewSlice()
+	eq(#second.slices, 2)
+	local added = second.slices[2]
+	C.Move(1)
+	eq(second.slices[1], added, "past the end it comes round to the front")
+	C.DeleteSlice()
+	eq(#second.slices, 1)
+	C.SetSpot(second.slices[1], "pingtarget:assist")
+	eq(second.slices[1].spot, "pingtarget")
+	eq(second.slices[1].ping, "assist")
+	C.DeleteWheel()
+	eq(#ns.db.wheels, 1)
+	eq(next(state.keys), nil, "the deleted wheel's key is free again")
+	ns.Settings.Toggle()
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

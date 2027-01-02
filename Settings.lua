@@ -2,6 +2,7 @@
 -- Forever addons' switcher.
 --   Bars     the spells on your bars, a chain for each, Apply and Undo all
 --   Chains   the target orders, yours to change; every macro on a chain follows
+--   Callouts the callout wheels (Callouts.lua)
 --   Macros   hand-written macros MacroStack can take over
 --   Options  the self-cast key, start attack, auto convert
 
@@ -518,6 +519,9 @@ local PAGES = {
 		label = L["Target orders"], subtitle = L["Who a spell casts on, first match wins."],
 		build = BuildChains,
 		reset = false },
+	{ key = "callouts", icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
+		label = L["Callouts"], subtitle = L["Hold a key, flick, let go: said and marked."],
+		build = ns.Callouts.Build, reset = false },
 	{ key = "macros", icon = ns.MEDIA .. "page-macros",
 		label = L["Your macros"], subtitle = L["Macros you wrote that MacroStack can take over."],
 		build = BuildMacros, reset = false },

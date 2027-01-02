@@ -5,6 +5,9 @@
 --   Chains.lua    chains (target orders) and the macro text they make; reads hand-written macros
 --   Compat.lua    every call into the game's macros, action slots and spells
 --   Stack.lua     the spells on the bars, Apply, Undo, adopting hand-written macros
+--   Wheel.lua     callout wheels: what a callout says and which one a flick picks
+--   WheelFrames.lua  the wheel's key, its secure button and the ring on screen
+--   Callouts.lua  the Callouts settings page
 --   Settings.lua  the settings window, the minimap button
 
 local ADDON, ns = ...
@@ -227,7 +230,7 @@ ns.On("PLAYER_LOGIN", function()
 		return
 	end
 	ns.InitDB()
-	for _, module in ipairs({ ns.Stack, ns.Settings }) do
+	for _, module in ipairs({ ns.Stack, ns.Wheel, ns.Settings }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))
