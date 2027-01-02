@@ -288,7 +288,8 @@ end
 -- After a release: alone there is nobody to say a callout to, so it shows in the middle of the
 -- player's own screen instead (the way a raid warning does), and a wheel can be tried without a
 -- group. Markers in the text are drawn as their pictures, as chat would.
-function Wheel.Released(index, pick)
+local heard = 0 -- party chat lines seen, for the trail below
+function Wheel.Released(index, pick, button)
 	local wheel = ns.db.wheels[index]
 	local slice = wheel and wheel.slices[pick]
 	Wheel.last = slice -- for tests
@@ -296,11 +297,23 @@ function Wheel.Released(index, pick)
 	-- TODO: take this out before the release.
 	local log = type(ns.db.wheelLog) == "table" and ns.db.wheelLog or {}
 	ns.db.wheelLog = log
-	log[#log + 1] = ("%s wheel %s pick %s of %s group %s"):format(date("%H:%M:%S"), tostring(index), tostring(pick),
-		tostring(wheel and #wheel.slices), tostring(Compat.Group()))
+	local ran = button and ("%s: %s"):format(tostring(button:GetAttribute("typerelease")),
+		tostring(button:GetAttribute("macrotext")):gsub("\n", " | ")) or ""
+	local line = ("%s wheel %s pick %s of %s group %s ran %s"):format(date("%H:%M:%S"), tostring(index),
+		tostring(pick), tostring(wheel and #wheel.slices), tostring(Compat.Group()), ran)
+	log[#log + 1] = line
 	if #log > 20 then
 		table.remove(log, 1)
 	end
+	-- Did a party line come back within a moment?
+	local before = heard
+	C_Timer.After(1.5, function()
+		for i, entry in ipairs(log) do
+			if entry == line then
+				log[i] = line .. " heard " .. (heard - before)
+			end
+		end
+	end)
 	if not slice or Compat.Group() then
 		return
 	end
@@ -358,7 +371,7 @@ local function Button(index)
 		end
 		b:HookScript("OnClick", function(self, _, down)
 			if not down then
-				Wheel.Released(index, self:GetAttribute("ms-pick"))
+				Wheel.Released(index, self:GetAttribute("ms-pick"), self)
 			end
 		end)
 		buttons[index] = b
@@ -446,6 +459,12 @@ function Wheel.Setup()
 	ns.On("GROUP_ROSTER_UPDATE", Wheel.Sync)
 	ns.On("UPDATE_MACROS", Wheel.Sync) -- a callout that runs a macro follows its macro
 	ns.On("PLAYER_ENTERING_WORLD", Wheel.Sync)
+	-- For the trail in Wheel.Released. TODO: take this out before the release.
+	local function Heard()
+		heard = heard + 1
+	end
+	ns.On("CHAT_MSG_PARTY", Heard)
+	ns.On("CHAT_MSG_PARTY_LEADER", Heard)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if pending then
 			Wheel.Sync()
