@@ -50,10 +50,15 @@ local SNIPPET = [[
 		ring:SetAttribute("wheel", self:GetAttribute("ms-wheel"))
 		ring:Show()
 		local press = self:GetAttribute("ms-press") or ""
-		-- No target, but the mouse is over someone: the press macro takes them as the target.
-		-- Remembered, so a callout with no use for a target can give it back.
-		local test = self:GetAttribute("ms-take")
-		self:SetAttribute("ms-took", test and SecureCmdOptionParse(test) == "yes" or nil)
+		-- The mouse is over someone: the press takes them as the target, and the release hands
+		-- the target back, to the one before ("last") or to nobody ("none").
+		local over = self:GetAttribute("ms-over")
+		local took
+		if over and SecureCmdOptionParse(self:GetAttribute("ms-overtest")) == "yes" then
+			press = over
+			took = SecureCmdOptionParse(self:GetAttribute("ms-hadtest")) == "yes" and "last" or "none"
+		end
+		self:SetAttribute("ms-took", took)
 		self:SetAttribute("type", press ~= "" and "macro" or nil)
 		self:SetAttribute("typerelease", nil)
 		self:SetAttribute("macrotext", press)
@@ -90,8 +95,9 @@ local SNIPPET = [[
 				-- A ground ping goes on the one the mouse was over on the press.
 				text = self:GetAttribute("ms-g" .. pick) or text
 			end
-			if self:GetAttribute("ms-took") and not (pick > 0 and self:GetAttribute("ms-t" .. pick)) then
-				local back = self:GetAttribute("ms-back")
+			local took = self:GetAttribute("ms-took")
+			if took then
+				local back = self:GetAttribute("ms-back" .. took)
 				text = text ~= "" and (text .. "\n" .. back) or back
 			end
 		end
@@ -406,11 +412,13 @@ function Wheel.Sync()
 			b:SetAttribute("ms-middle", wheel.middle)
 			b:SetAttribute("ms-press", plan.press)
 			b:SetAttribute("ms-cancel", plan.cancel)
-			b:SetAttribute("ms-take", plan.takes and Wheel.TAKE_TEST or nil)
-			b:SetAttribute("ms-back", Wheel.GIVE_BACK)
+			b:SetAttribute("ms-over", plan.pressOver)
+			b:SetAttribute("ms-overtest", Wheel.OVER_TEST)
+			b:SetAttribute("ms-hadtest", Wheel.HAD_TEST)
+			b:SetAttribute("ms-backnone", Wheel.BACK_NONE)
+			b:SetAttribute("ms-backlast", Wheel.BACK_LAST)
 			for i = 1, Wheel.MAX_SLICES do
 				b:SetAttribute("ms-m" .. i, plan.macros[i])
-				b:SetAttribute("ms-t" .. i, plan.needs[i] or nil)
 				b:SetAttribute("ms-g" .. i, plan.taken[i])
 			end
 			Compat.SetKey(screen, wheel.key, BUTTON .. index)

@@ -897,7 +897,8 @@ end)
 test("wheel: Build writes marker, ping, chat and the extra line", function()
 	local ns = Login(Mock.DefaultState())
 	local wheel = ns.Wheel.Starter()[1]
-	eq(ns.Wheel.PressMacro(wheel), "/wm [@cursor] 1\n/stopmacro [exists]\n/target [@mouseover,exists]")
+	eq(ns.Wheel.PressMacro(wheel), "/wm [@cursor] 1")
+	eq(ns.Wheel.PressMacro(wheel, true), "/wm [@cursor] 1\n/target [@mouseover,exists]")
 	eq(ns.Wheel.CancelMacro(wheel), "/cwm 1")
 	eq(ns.Wheel.Build(wheel, wheel.slices[1], "party"), "/p Stay here. I'm pulling the next pack to {rt6}.")
 	eq(ns.Wheel.Build(wheel, wheel.slices[3], "raid"), "/cwm 1\n/ping [@target] attack\n/tm 8\n/raid Kill %t first.")
@@ -909,7 +910,7 @@ test("wheel: Build writes marker, ping, chat and the extra line", function()
 	for _, slice in ipairs(wheel.slices) do
 		slice.spot = "none"
 	end
-	eq(ns.Wheel.PressMacro(wheel), "/stopmacro [exists]\n/target [@mouseover,exists]", "Kill %t still wants a target")
+	eq(ns.Wheel.PressMacro(wheel, true), "/target [@mouseover,exists]", "Kill %t still wants a target")
 	wheel.slices[3].text, wheel.slices[5].extra = "Kill it.", ""
 	wheel.slices[4].text, wheel.slices[3].raid, wheel.slices[4].raid = "Then that.", 0, 0
 	eq(ns.Wheel.PressMacro(wheel), "")
@@ -936,7 +937,7 @@ test("wheel: key down drops the marker, a flick picks the callout, key up says i
 	local _, _, button = WheelLogin(state)
 	eq(state.keys.F, "MacroStackWheel1")
 	state.mouse = { 400, 300 }
-	eq(Mock.Click(button, true), "/wm [@cursor] 1\n/stopmacro [exists]\n/target [@mouseover,exists]", "the marker lands where the mouse was on the press")
+	eq(Mock.Click(button, true), "/wm [@cursor] 1", "the marker lands where the mouse was on the press")
 	eq(_G.MacroStackWheelRing:IsShown(), true)
 	state.mouse = { 400, 400 } -- straight up: callout 1
 	eq(Mock.Click(button, false), "/p Stay here. I'm pulling the next pack to {rt6}.")
@@ -948,17 +949,18 @@ test("wheel: key down drops the marker, a flick picks the callout, key up says i
 	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.")
 end)
 
-test("wheel: with no target, what the mouse was over on the press is the target", function()
+test("wheel: what the mouse is over on the press is the target, and the target goes back after", function()
 	local state = Mock.DefaultState()
 	state.group = "party"
 	local _, _, button = WheelLogin(state)
-	-- Over a monster, nothing targeted: "Kill this first" keeps the target the press took.
+	-- Over a monster, nothing targeted: "Kill this first" is for that monster, then nobody is
+	-- targeted again, so the next callout can take another.
 	state.mouseover = true
 	state.mouse = { 100, 100 }
-	Mock.Click(button, true)
+	eq(Mock.Click(button, true), "/wm [@cursor] 1\n/target [@mouseover,exists]")
 	state.mouse = { 180, 50 }
-	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.")
-	-- A callout with no use for a target gives it back, and so does letting go in the middle.
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.\n/cleartarget")
+	-- Any other callout and letting go in the middle hand it back too.
 	state.mouse = { 400, 300 }
 	Mock.Click(button, true)
 	state.mouse = { 400, 400 }
@@ -973,15 +975,21 @@ test("wheel: with no target, what the mouse was over on the press is the target"
 	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] warning\n/cleartarget")
 	state.mouseover = nil
 	state.mouse = { 400, 300 }
-	Mock.Click(button, true)
+	eq(Mock.Click(button, true), "/wm [@cursor] 1", "over nobody: nothing is taken")
 	state.mouse = { 340, 380 }
 	eq(Mock.Click(button, false), "/cwm 1\n/ping [@cursor] warning", "over nobody: the ground")
-	state.mouseover = true
-	-- With a target already, nothing is taken and nothing is given back.
-	state.target = true
-	state.mouse = { 400, 300 }
+	-- With a target already, the one under the mouse is still taken, and the old target comes back.
+	state.mouseover, state.target = true, true
+	state.mouse = { 100, 100 }
 	Mock.Click(button, true)
-	eq(Mock.Click(button, false), "/cwm 1")
+	state.mouse = { 180, 50 }
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.\n/targetlasttarget")
+	-- A target and the mouse over nobody: the callout is for the target, which stays.
+	state.mouseover = nil
+	state.mouse = { 100, 100 }
+	Mock.Click(button, true)
+	state.mouse = { 180, 50 }
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.")
 end)
 
 test("wheel: letting go in the middle takes the marker away and says nothing", function()

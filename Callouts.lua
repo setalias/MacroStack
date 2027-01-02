@@ -477,7 +477,7 @@ local function Preview()
 	local group = Compat.Group()
 	local body, length = Wheel.Build(wheel, slice, group, Compat.MacroBody)
 	local lines = {}
-	local press = Wheel.PressMacro(wheel)
+	local press = Wheel.PressMacro(wheel, true)
 	if press ~= "" then
 		lines[#lines + 1] = L["Key down:"] .. " |cffffffff" .. press .. "|r"
 	end
