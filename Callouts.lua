@@ -381,8 +381,8 @@ function Callouts.AskKey()
 		table.insert(_G.UISpecialFrames, "MacroStackKeyCard") -- Escape closes it
 	end
 	local gold = ("|cff%02x%02x%02x"):format(C.gold[1] * 255, C.gold[2] * 255, C.gold[3] * 255)
-	local words = L["Callout wheels open on the %smiddle mouse button|r.\nYours already does: %s%s|r."]
-	card.words:SetText(words:format(gold, gold, Kit.EscapeText(Compat.KeyUse(key) or "")))
+	local words = L["Callout wheels open on the %smiddle mouse button|r.\nYou have middle mouse bound to: %s%s|r"]
+	card.words:SetText(words:format(gold, gold, Kit.EscapeText(Compat.KeyUse(key) or L["Nothing"])))
 	card:Show()
 	card:Raise()
 	return card

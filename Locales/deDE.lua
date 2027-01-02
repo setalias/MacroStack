@@ -203,7 +203,7 @@ ns.AddLocale("deDE", {
 	["Kill %t second."] = "%t als Zweites töten.",
 	["Use it for the wheel"] = "Für das Rad nutzen",
 	["Pick another key"] = "Andere Taste wählen",
-	["Callout wheels open on the %smiddle mouse button|r.\nYours already does: %s%s|r."] = "Ansagenräder öffnen sich mit der %smittleren Maustaste|r.\nDeine macht schon: %s%s|r.",
+	["Callout wheels open on the %smiddle mouse button|r.\nYou have middle mouse bound to: %s%s|r"] = "Ansagenräder öffnen sich mit der %smittleren Maustaste|r.\nDeine mittlere Maustaste ist belegt mit: %s%s|r",
 	["Flick distance"] = "Bewegungsweite",
 	["How far the mouse moves before a callout is picked."] = "Wie weit sich die Maus bewegt, bevor eine Ansage gewählt wird.",
 	["Let go in the middle"] = "In der Mitte loslassen",
