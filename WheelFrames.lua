@@ -642,17 +642,27 @@ function Wheel.Setup()
 			end
 		end
 	end
-	-- And "On my way" was the name of "Move here". TODO: take this out before the release.
-	if ns.db.wheelMore == 1 or ns.db.wheelMore == 2 then
+	-- For one test build "On my way" was named "Move here". TODO: take this out before the release.
+	if ns.db.wheelMore == 3 then
 		for _, wheel in ipairs(ns.db.wheels) do
 			for _, slice in ipairs(wheel.slices) do
-				if slice.name == L["On my way"] and slice.spot == "ping" and slice.ping == "onmyway" then
-					slice.name = L["Move here"]
+				if slice.name == "Move here" and slice.spot == "ping" and slice.ping == "onmyway" then
+					slice.name = L["On my way"]
 				end
 			end
 		end
 	end
-	ns.db.wheelMore = 3
+	-- And "Interrupt this" sent a warning ping, which is not what that ping means.
+	if ns.db.wheelMore and ns.db.wheelMore < 4 then
+		for _, wheel in ipairs(ns.db.wheels) do
+			for _, slice in ipairs(wheel.slices) do
+				if slice.text == L["Interrupt %t"] and slice.spot == "pingtarget" and slice.ping == "warning" then
+					slice.spot = "none"
+				end
+			end
+		end
+	end
+	ns.db.wheelMore = 4
 	Wheel.Follow(ns.db.wheels, Compat.KeyAction)
 	if ns.db.wheelAsk then
 		C_Timer.After(4, function()

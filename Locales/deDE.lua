@@ -219,7 +219,6 @@ ns.AddLocale("deDE", {
 	["Interrupt this"] = "Das unterbrechen",
 	["More callouts"] = "Weitere Ansagen",
 	["Pulling now"] = "Ich pulle jetzt",
-	["Move here"] = "Hierher",
 	["Flick distance"] = "Bewegungsweite",
 	["How far the mouse moves before a callout is picked."] = "Wie weit sich die Maus bewegt, bevor eine Ansage gewählt wird.",
 	["Let go in the middle"] = "In der Mitte loslassen",
