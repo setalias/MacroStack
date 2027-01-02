@@ -381,7 +381,7 @@ function Callouts.AskKey()
 		end)
 		table.insert(_G.UISpecialFrames, "MacroStackKeyCard") -- Escape closes it
 	end
-	-- The two lines. \1 and \2 stand around the words that stand out, in a pale yellow.
+	-- The two lines. \1 and \2 stand around the words that stand out, in a light blue.
 	local use = (Compat.KeyUse(key) or L["nothing"]):lower()
 	local lines = {
 		L["callout wheel is bound to %smiddle mouse click%s by default"]:format("\1", "\2"),
@@ -407,9 +407,9 @@ function Callouts.AskKey()
 					run[2]:ClearAllPoints()
 					run[2]:SetPoint("LEFT", run[1], "LEFT", 0.6, 0)
 					run[2]:SetText(text)
-					run[2]:Hide() -- the doubled drawing (a bold of sorts) is out: a pale yellow marks them
+					run[2]:Hide() -- the doubled drawing (a bold of sorts) is out: a light blue marks them
 					if part[2] then
-						run[1]:SetTextColor(1, 0.93, 0.68)
+						run[1]:SetTextColor(0.62, 0.82, 1)
 					else
 						run[1]:SetTextColor(C.text[1], C.text[2], C.text[3])
 					end
