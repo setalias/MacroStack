@@ -673,20 +673,33 @@ function Callouts.Build(page)
 	})
 	local sliceButtons
 	sliceButtons = page:Buttons({
-		{ L["Add callout"], 100, function()
+		{ L["Add to wheel"], 120, function()
 			Callouts.NewSlice()
 		end },
-		{ L["Remove callout"], 110, TwoClicks(function()
+		{ L["Remove from wheel"], 150, TwoClicks(function()
 			return sliceButtons
-		end, 2, L["Remove callout"], Callouts.DeleteSlice) },
-		{ L["Move back"], 90, function()
+		end, 2, L["Remove from wheel"], Callouts.DeleteSlice) },
+	})
+	page:Buttons({
+		{ L["Move counterclockwise"], 170, function()
 			Callouts.Move(-1)
 		end },
-		{ L["Move on"], 90, function()
+		{ L["Move clockwise"], 130, function()
 			Callouts.Move(1)
 		end },
 	})
 
+	-- The ready-made callouts, under a line that says what they are, or that the wheel is full.
+	local quickNote = page:Text("", 11, Kit.COLORS.dim)
+	quickNote.refresh = function()
+		local wheel = Editing()
+		if wheel and #wheel.slices >= Wheel.MAX_SLICES then
+			quickNote.fs:SetText("|cffff6060" .. L["The wheel is full (%d). Remove one to add another."]:format(Wheel.MAX_SLICES)
+				.. "|r")
+		else
+			quickNote.fs:SetText(L["Ready-made callouts. Click one to add it to the wheel:"])
+		end
+	end
 	local quick = {}
 	for i, q in ipairs(Wheel.QuickAdds()) do
 		quick[i] = { q.name, 112, function()
