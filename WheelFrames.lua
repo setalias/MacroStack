@@ -316,6 +316,13 @@ function Wheel.NewArt(parent, click)
 		end
 		local words = chosen and Kit.EscapeText(Wheel.Shown(wheel, chosen, self.live and self.named)) or ""
 		self.words:SetText((words:gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")))
+		-- A name with nothing under it sits in the very middle.
+		self.title:ClearAllPoints()
+		if words == "" then
+			self.title:SetPoint("CENTER", self, "CENTER", 0, 0)
+		else
+			self.title:SetPoint("BOTTOM", self, "CENTER", 0, 3)
+		end
 	end
 	return art
 end
