@@ -293,6 +293,11 @@ function Wheel.Released(index, pick, button)
 	local wheel = ns.db.wheels[index]
 	local slice = wheel and wheel.slices[pick]
 	Wheel.last = slice -- for tests
+	-- The macros speak to the group they were written for. Should a change of group have slipped
+	-- by, they are written again now, so at most one callout goes to the wrong place.
+	if Compat.Group() ~= Wheel.group then
+		Wheel.Sync()
+	end
 	-- A short trail of what the key did, read from the saved file when a wheel misbehaves.
 	-- TODO: take this out before the release.
 	local log = type(ns.db.wheelLog) == "table" and ns.db.wheelLog or {}
@@ -389,6 +394,7 @@ function Wheel.Sync()
 	end
 	pending = false
 	local group = Compat.Group()
+	Wheel.group = group -- the group the macros are written for
 	ring:SetScale(ns.db.wheelScale)
 	Compat.ClearKeys(screen)
 	for index, wheel in ipairs(ns.db.wheels) do
@@ -457,6 +463,8 @@ function Wheel.Setup()
 	end
 	Wheel.Sync()
 	ns.On("GROUP_ROSTER_UPDATE", Wheel.Sync)
+	ns.On("GROUP_JOINED", Wheel.Sync)
+	ns.On("GROUP_LEFT", Wheel.Sync)
 	ns.On("UPDATE_MACROS", Wheel.Sync) -- a callout that runs a macro follows its macro
 	ns.On("PLAYER_ENTERING_WORLD", Wheel.Sync)
 	-- For the trail in Wheel.Released. TODO: take this out before the release.
