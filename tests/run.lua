@@ -878,19 +878,20 @@ test("wheel: Build writes marker, ping, chat and the extra line", function()
 	eq(ns.Wheel.PressMacro(wheel), "/wm [@cursor] 1\n/stopmacro [exists]\n/target [@mouseover,exists]")
 	eq(ns.Wheel.CancelMacro(wheel), "/cwm 1")
 	eq(ns.Wheel.Build(wheel, wheel.slices[1], "party"), "/p Stay here. I'm pulling the next pack to {rt6}.")
-	eq(ns.Wheel.Build(wheel, wheel.slices[3], "raid"), "/cwm 1\n/ping [@target] attack\n/raid Kill %t first.")
-	eq(ns.Wheel.Build(wheel, wheel.slices[4], nil), "/cwm 1", "alone: nothing is said")
-	eq(ns.Wheel.Build(wheel, wheel.slices[6], "instance"), "/cwm 1\n/ping [@cursor] warning")
-	wheel.slices[4].say, wheel.slices[4].extra = "yell", "/readycheck"
-	eq(ns.Wheel.Build(wheel, wheel.slices[4], nil), "/cwm 1\n/y Wait, don't pull yet.\n/readycheck")
+	eq(ns.Wheel.Build(wheel, wheel.slices[3], "raid"), "/cwm 1\n/ping [@target] attack\n/tm 8\n/raid Kill %t first.")
+	eq(ns.Wheel.Build(wheel, wheel.slices[5], nil), "/cwm 1", "alone: nothing is said")
+	eq(ns.Wheel.Build(wheel, wheel.slices[7], "instance"), "/cwm 1\n/ping [@cursor] warning")
+	wheel.slices[5].say, wheel.slices[5].extra = "yell", "/readycheck"
+	eq(ns.Wheel.Build(wheel, wheel.slices[5], nil), "/cwm 1\n/y Wait, don't pull yet.\n/readycheck")
 	-- A wheel without marker callouts drops and clears nothing.
 	for _, slice in ipairs(wheel.slices) do
 		slice.spot = "none"
 	end
 	eq(ns.Wheel.PressMacro(wheel), "/stopmacro [exists]\n/target [@mouseover,exists]", "Kill %t still wants a target")
-	wheel.slices[3].text, wheel.slices[4].extra = "Kill it.", ""
+	wheel.slices[3].text, wheel.slices[5].extra = "Kill it.", ""
+	wheel.slices[4].text, wheel.slices[3].raid, wheel.slices[4].raid = "Then that.", 0, 0
 	eq(ns.Wheel.PressMacro(wheel), "")
-	eq(ns.Wheel.Build(wheel, wheel.slices[5], "party"), "/p Mana break.")
+	eq(ns.Wheel.Build(wheel, wheel.slices[6], "party"), "/p Mana break.")
 end)
 
 test("wheel: Clean repairs a damaged save", function()
@@ -922,7 +923,7 @@ test("wheel: key down drops the marker, a flick picks the callout, key up says i
 	state.mouse = { 100, 100 }
 	Mock.Click(button, true)
 	state.mouse = { 180, 50 }
-	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/p Kill %t first.")
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.")
 end)
 
 test("wheel: with no target, what the mouse was over on the press is the target", function()
@@ -934,7 +935,7 @@ test("wheel: with no target, what the mouse was over on the press is the target"
 	state.mouse = { 100, 100 }
 	Mock.Click(button, true)
 	state.mouse = { 180, 50 }
-	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/p Kill %t first.")
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] attack\n/tm 8\n/p Kill %t first.")
 	-- A callout with no use for a target gives it back, and so does letting go in the middle.
 	state.mouse = { 400, 300 }
 	Mock.Click(button, true)
@@ -943,6 +944,17 @@ test("wheel: with no target, what the mouse was over on the press is the target"
 	state.mouse = { 400, 300 }
 	Mock.Click(button, true)
 	eq(Mock.Click(button, false), "/cwm 1\n/cleartarget")
+	-- "Watch out" (callout 7 of 7, up and to the left) pings the one the press took, not the ground.
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	state.mouse = { 340, 380 }
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@target] warning\n/cleartarget")
+	state.mouseover = nil
+	state.mouse = { 400, 300 }
+	Mock.Click(button, true)
+	state.mouse = { 340, 380 }
+	eq(Mock.Click(button, false), "/cwm 1\n/ping [@cursor] warning", "over nobody: the ground")
+	state.mouseover = true
 	-- With a target already, nothing is taken and nothing is given back.
 	state.target = true
 	state.mouse = { 400, 300 }
@@ -1000,18 +1012,18 @@ test("wheel: the chat follows the group, and a change in a fight waits", functio
 	local state = Mock.DefaultState()
 	state.group = "party"
 	local ns, wheel, button = WheelLogin(state)
-	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/p Mana break.")
+	eq(button:GetAttribute("ms-m6"), "/cwm 1\n/p Mana break.")
 	state.group = "raid"
 	Mock.Fire("GROUP_ROSTER_UPDATE")
-	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/raid Mana break.")
+	eq(button:GetAttribute("ms-m6"), "/cwm 1\n/raid Mana break.")
 	state.combat = true
-	wheel.slices[5].text = "Drinking."
+	wheel.slices[6].text = "Drinking."
 	eq(ns.Wheel.Sync(), false)
 	eq(ns.Wheel.Waiting(), true)
-	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/raid Mana break.", "untouched in the fight")
+	eq(button:GetAttribute("ms-m6"), "/cwm 1\n/raid Mana break.", "untouched in the fight")
 	state.combat = false
 	Mock.Fire("PLAYER_REGEN_ENABLED")
-	eq(button:GetAttribute("ms-m5"), "/cwm 1\n/raid Drinking.")
+	eq(button:GetAttribute("ms-m6"), "/cwm 1\n/raid Drinking.")
 	eq(ns.Wheel.Waiting(), false)
 end)
 
@@ -1019,10 +1031,10 @@ test("wheel: a callout too long for the game does nothing instead of half a macr
 	local state = Mock.DefaultState()
 	state.group = "party"
 	local ns, wheel, button = WheelLogin(state)
-	wheel.slices[5].text = ("x"):rep(180)
-	wheel.slices[5].extra = ("y"):rep(120)
+	wheel.slices[6].text = ("x"):rep(180)
+	wheel.slices[6].extra = ("y"):rep(120)
 	ns.Wheel.Sync()
-	eq(button:GetAttribute("ms-m5"), "/cwm 1")
+	eq(button:GetAttribute("ms-m6"), "/cwm 1")
 end)
 
 test("callouts page: builds, selects, adds, moves, removes and sets keys", function()
@@ -1076,8 +1088,10 @@ test("wheel: a spell, an item or a macro on a callout, and the macro is followed
 	-- The starting callouts wear painted pictures, with their marker or ping as a small mark.
 	eq(ns.Wheel.Icon(wheel, wheel.slices[1]), "Interface\\AddOns\\MacroStack\\media\\callout-sight")
 	eq(ns.Wheel.Badge(wheel, wheel.slices[1]), "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6")
-	eq(ns.Wheel.Badge(wheel, wheel.slices[3]), "atlas:Ping_Wheel_Icon_Attack")
-	eq(ns.Wheel.Badge(wheel, wheel.slices[4]), nil)
+	eq(ns.Wheel.Badge(wheel, wheel.slices[3]), "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[4]), nil, "the cross is its picture already")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[7]), "atlas:Ping_Wheel_Icon_Warning")
+	eq(ns.Wheel.Badge(wheel, wheel.slices[5]), nil)
 	-- A macro: its text as it is now, without the # lines, and again after it changes.
 	state.macros[#state.macros + 1] = { name = "Burst", body = "#showtooltip\n/cast Bloodlust\n/use 13" }
 	slice.use = { kind = "macro", name = "Burst" }

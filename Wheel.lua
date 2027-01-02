@@ -66,9 +66,16 @@ local CHAT = { party = "/p", raid = "/raid", instance = "/i", warning = "/rw", s
 Wheel.ICONS = {
 	"horn", "flare", "shield", "wait", "heal", "mana", "interrupt", "move",
 	"banner", "sheep", "kill", "sight", "ready", "stack", "timer", "other",
+	"@Interface\\TargetingFrame\\UI-RaidTargetingIcon_7", "@Interface\\TargetingFrame\\UI-RaidTargetingIcon_8",
 }
 -- Where the painted pictures live: callout-<name>.
 Wheel.ART = "Interface\\AddOns\\MacroStack\\media\\callout-"
+
+-- The names of the icons that go over a target's head, by the game's number for each.
+Wheel.RAID_NAMES = {}
+for _, marker in ipairs(Wheel.MARKERS) do
+	Wheel.RAID_NAMES[marker.icon] = marker.name
+end
 
 -- ----------------------------------------------------------------- the saved shape
 
@@ -103,6 +110,7 @@ local function CleanSlice(slice)
 		slice.ping = "warning"
 	end
 	slice.icon = Whole(slice.icon, 1, #Wheel.ICONS, 1)
+	slice.raid = Whole(slice.raid, 0, 8, 0) -- the icon put over your target's head: 0 for none
 	-- use = { kind = "spell" | "item" | "macro", name = , id = }: what the callout also casts,
 	-- uses or runs. tex is that thing's own picture.
 	local use = slice.use
@@ -159,7 +167,9 @@ function Wheel.Starter()
 			{ name = L["Line of sight"], text = L["Stay here. I'm pulling the next pack to {mark}."], spot = "marker",
 				icon = 12 },
 			{ name = L["Stack here"], text = L["Stack on {mark}."], spot = "marker", icon = 14 },
-			{ name = L["Kill this first"], text = L["Kill %t first."], spot = "pingtarget", ping = "attack", icon = 11 },
+			{ name = L["Kill this first"], text = L["Kill %t first."], spot = "pingtarget", ping = "attack", icon = 11,
+				raid = 8 },
+			{ name = L["Kill this second"], text = L["Kill %t second."], icon = 17, raid = 7 },
 			{ name = L["Wait"], text = L["Wait, don't pull yet."], icon = 4 },
 			{ name = L["Mana break"], text = L["Mana break."], icon = 6 },
 			{ name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 2 },
@@ -181,7 +191,7 @@ end
 
 -- True when a callout acts on your target: it pings it, names it (%t), or casts or runs something.
 function Wheel.NeedsTarget(slice)
-	return slice.spot == "pingtarget" or slice.use ~= nil or slice.extra ~= ""
+	return slice.spot == "pingtarget" or slice.raid > 0 or slice.use ~= nil or slice.extra ~= ""
 		or (slice.say ~= "none" and slice.text:find("%t", 1, true) ~= nil)
 end
 
@@ -189,7 +199,7 @@ end
 -- the wheel acts on a target.
 function Wheel.TakesTarget(wheel)
 	for _, slice in ipairs(wheel.slices) do
-		if Wheel.NeedsTarget(slice) then
+		if Wheel.NeedsTarget(slice) or slice.spot == "ping" then
 			return true
 		end
 	end
@@ -252,16 +262,20 @@ local function UseLines(use, macroBody, lines)
 end
 
 -- The macro a callout runs on release, and its length. group: see Wheel.ChatCommand.
--- macroBody: see UseLines (only needed for callouts that run a macro).
-function Wheel.Build(wheel, slice, group, macroBody)
+-- macroBody: see UseLines (only needed for callouts that run a macro). onTarget: a ground ping
+-- goes on your target instead.
+function Wheel.Build(wheel, slice, group, macroBody, onTarget)
 	local lines = {}
 	if slice.spot ~= "marker" and Wheel.DropsMarker(wheel) then
 		lines[#lines + 1] = ("/cwm %d"):format(wheel.marker)
 	end
 	if slice.spot == "ping" then
-		lines[#lines + 1] = "/ping [@cursor] " .. slice.ping
+		lines[#lines + 1] = (onTarget and "/ping [@target] " or "/ping [@cursor] ") .. slice.ping
 	elseif slice.spot == "pingtarget" then
 		lines[#lines + 1] = "/ping [@target] " .. slice.ping
+	end
+	if slice.raid > 0 then
+		lines[#lines + 1] = "/tm " .. slice.raid
 	end
 	local command = Wheel.ChatCommand(slice, group)
 	if command and slice.text ~= "" then
@@ -282,7 +296,7 @@ end
 function Wheel.Plan(wheel, group, macroBody)
 	local takes = Wheel.TakesTarget(wheel)
 	local plan = { press = Wheel.PressMacro(wheel), cancel = Wheel.CancelMacro(wheel), n = #wheel.slices,
-		macros = {}, needs = {}, takes = takes }
+		macros = {}, needs = {}, taken = {}, takes = takes }
 	for i, slice in ipairs(wheel.slices) do
 		local body, length = Wheel.Build(wheel, slice, group, macroBody)
 		-- Room for the line that gives a taken target back, where the callout has no use for it.
@@ -291,6 +305,10 @@ function Wheel.Plan(wheel, group, macroBody)
 			length = length + #Wheel.GIVE_BACK + 1
 		end
 		plan.macros[i] = length <= Wheel.MAX_MACRO and body or plan.cancel
+		-- A ground ping goes on whoever the press took as the target instead (same length).
+		if slice.spot == "ping" and length <= Wheel.MAX_MACRO then
+			plan.taken[i] = Wheel.Build(wheel, slice, group, macroBody, true)
+		end
 	end
 	return plan
 end
@@ -315,15 +333,25 @@ function Wheel.Spot(i, n, radius)
 	return radius * math.sin(angle), radius * math.cos(angle)
 end
 
--- A callout's picture: its spell's, item's or macro's own, else the painted one picked for it.
+-- Picture i of Wheel.ICONS as a file: a painted one, or one of the game's own ("@" and its path).
+function Wheel.Picture(i)
+	local name = Wheel.ICONS[i]
+	return name:match("^@(.+)$") or (Wheel.ART .. name)
+end
+
+-- A callout's picture: its spell's, item's or macro's own, else the one picked for it.
 function Wheel.Icon(_, slice)
-	return slice.tex or (Wheel.ART .. Wheel.ICONS[slice.icon])
+	return slice.tex or Wheel.Picture(slice.icon)
 end
 
 -- The small mark on a callout's picture: the world marker it drops or the ping it sends
 -- ("atlas:" names one of the game's atlases). Nil when it does neither.
 function Wheel.Badge(wheel, slice)
-	if slice.spot == "marker" then
+	if slice.raid > 0 then
+		-- The icon it puts on your target, unless that is its picture already.
+		local mark = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. slice.raid
+		return mark ~= Wheel.Icon(wheel, slice) and mark or nil
+	elseif slice.spot == "marker" then
 		return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. Wheel.MARKERS[wheel.marker].icon
 	elseif slice.spot == "ping" or slice.spot == "pingtarget" then
 		return "atlas:" .. Wheel.PING_ATLAS[slice.ping]
@@ -371,7 +399,8 @@ function Wheel.Export(wheel)
 	for _, slice in ipairs(wheel.slices) do
 		local use = slice.use or {}
 		local fields = { slice.name, slice.text, slice.say, slice.spot, slice.ping, slice.icon, slice.extra,
-			use.kind or "", use.name or "", use.id or "", slice.tex or "", type(slice.tex) == "number" and "n" or "s" }
+			use.kind or "", use.name or "", use.id or "", slice.tex or "", type(slice.tex) == "number" and "n" or "s",
+			slice.raid }
 		for i, value in ipairs(fields) do
 			fields[i] = Escape(value)
 		end
@@ -404,7 +433,8 @@ function Wheel.Import(code)
 	local wheel = { name = head[1], key = "", marker = tonumber(head[2]), middle = head[3], slices = {} }
 	for i = 3, #parts do
 		local f = Fields(parts[i])
-		local slice = { name = f[1], text = f[2], say = f[3], spot = f[4], ping = f[5], icon = tonumber(f[6]), extra = f[7] }
+		local slice = { name = f[1], text = f[2], say = f[3], spot = f[4], ping = f[5], icon = tonumber(f[6]), extra = f[7],
+			raid = tonumber(f[13]) }
 		if f[8] and f[8] ~= "" then
 			slice.use = { kind = f[8], name = f[9], id = tonumber(f[10]) }
 			if f[12] == "n" then

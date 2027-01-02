@@ -86,6 +86,10 @@ local SNIPPET = [[
 				self:SetAttribute("ms-last", pick)
 			end
 			text = pick > 0 and self:GetAttribute("ms-m" .. pick) or self:GetAttribute("ms-cancel") or ""
+			if pick > 0 and self:GetAttribute("ms-took") then
+				-- A ground ping goes on the one the mouse was over on the press.
+				text = self:GetAttribute("ms-g" .. pick) or text
+			end
 			if self:GetAttribute("ms-took") and not (pick > 0 and self:GetAttribute("ms-t" .. pick)) then
 				local back = self:GetAttribute("ms-back")
 				text = text ~= "" and (text .. "\n" .. back) or back
@@ -388,6 +392,7 @@ function Wheel.Sync()
 			for i = 1, Wheel.MAX_SLICES do
 				b:SetAttribute("ms-m" .. i, plan.macros[i])
 				b:SetAttribute("ms-t" .. i, plan.needs[i] or nil)
+				b:SetAttribute("ms-g" .. i, plan.taken[i])
 			end
 			Compat.SetKey(screen, wheel.key, BUTTON .. index)
 		end
@@ -415,15 +420,25 @@ function Wheel.Setup()
 	ns.db.wheels = type(ns.db.wheels) == "table" and Wheel.Clean(ns.db.wheels) or Wheel.Starter()
 	-- Wheels saved by the first test builds picked from the old pictures: the starting callouts
 	-- get the painted ones. TODO: take this out before the release.
-	if ns.db.wheelArt ~= 1 then
-		ns.db.wheelArt = 1
+	if ns.db.wheelArt ~= 2 then
+		ns.db.wheelArt = 2
+		local starter = Wheel.Starter()[1].slices
 		local painted = {}
-		for _, slice in ipairs(Wheel.Starter()[1].slices) do
-			painted[slice.name] = slice.icon
+		for _, slice in ipairs(starter) do
+			painted[slice.name] = slice
 		end
 		for _, wheel in ipairs(ns.db.wheels) do
-			for _, slice in ipairs(wheel.slices) do
-				slice.icon = painted[slice.name] or slice.icon
+			local first, second
+			for i, slice in ipairs(wheel.slices) do
+				local new = painted[slice.name]
+				if new then
+					slice.icon, slice.raid = new.icon, new.raid
+				end
+				first = slice.name == starter[3].name and i or first
+				second = second or slice.name == starter[4].name
+			end
+			if first and not second and #wheel.slices < Wheel.MAX_SLICES then
+				table.insert(wheel.slices, first + 1, starter[4])
 			end
 		end
 	end

@@ -595,10 +595,27 @@ function Callouts.Build(page)
 			Changed()
 		end
 	end, nil, HasSlice)
+	page:Dropdown(L["Icon on your target"], nil, function()
+		local list = { { 0, L["Nothing"] } }
+		for i = 8, 1, -1 do
+			list[#list + 1] = { i, ("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%d:14|t %s"):format(i,
+				Wheel.RAID_NAMES[i]) }
+		end
+		return list
+	end, function()
+		local _, slice = Editing()
+		return slice and slice.raid
+	end, function(v)
+		local _, slice = Editing()
+		if slice then
+			slice.raid = v
+			Changed()
+		end
+	end, nil, HasSlice)
 	page:Cycler(L["Picture"], nil, function()
 		local list = {}
-		for i, icon in ipairs(Wheel.ICONS) do
-			list[i] = { i, ("|T%s%s:20|t %d"):format(Wheel.ART, icon, i) }
+		for i in ipairs(Wheel.ICONS) do
+			list[i] = { i, ("|T%s:20|t %d"):format(Wheel.Picture(i), i) }
 		end
 		return list
 	end, function()
