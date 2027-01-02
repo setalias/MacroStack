@@ -27,7 +27,12 @@ Wheel.MAX_SLICES = 8
 Wheel.MAX_MACRO = 255 -- what the game runs from one button
 Wheel.MAX_TEXT = 180 -- a callout's chat line
 Wheel.MAX_EXTRA = 120 -- its extra macro line
-Wheel.DEAD = 28 -- how far the mouse has to move from where the key went down before a callout is picked
+Wheel.DEAD = 28 -- how far the mouse has to move from where the key went down before a callout is picked (the default)
+
+-- What letting go in the middle does: nothing, the callout at the top, or the last one used.
+Wheel.MIDDLES = { "none", "top", "last" }
+local MIDDLE_OK = { none = true, top = true, last = true }
+local USE_OK = { spell = true, item = true, macro = true }
 
 -- World markers as /wm numbers them, with the raid target icon each one looks like (for the
 -- picture, and for {rtN} in chat).
@@ -92,6 +97,16 @@ local function CleanSlice(slice)
 		slice.ping = "warning"
 	end
 	slice.icon = Whole(slice.icon, 1, #Wheel.ICONS, 1)
+	-- use = { kind = "spell" | "item" | "macro", name = , id = }: what the callout also casts,
+	-- uses or runs. tex is that thing's own picture.
+	local use = slice.use
+	if type(use) ~= "table" or not USE_OK[use.kind] or type(use.name) ~= "string" or use.name == ""
+		or (use.kind == "item" and type(use.id) ~= "number") then
+		slice.use = nil
+	end
+	if not slice.use or (type(slice.tex) ~= "number" and type(slice.tex) ~= "string") then
+		slice.tex = nil
+	end
 	return slice
 end
 
@@ -104,6 +119,7 @@ function Wheel.Clean(wheels)
 			wheel.name = OneLine(wheel.name, 24)
 			wheel.key = type(wheel.key) == "string" and wheel.key or ""
 			wheel.marker = Whole(wheel.marker, 1, #Wheel.MARKERS, 1)
+			wheel.middle = MIDDLE_OK[wheel.middle] and wheel.middle or "none"
 			local slices = {}
 			for _, slice in ipairs(type(wheel.slices) == "table" and wheel.slices or {}) do
 				if type(slice) == "table" and #slices < Wheel.MAX_SLICES then
@@ -124,7 +140,7 @@ end
 
 -- A new wheel with one empty callout and no key.
 function Wheel.NewWheel()
-	return { name = L["My wheel"], key = "", marker = 1, slices = { Wheel.NewSlice() } }
+	return { name = L["My wheel"], key = "", marker = 1, middle = "none", slices = { Wheel.NewSlice() } }
 end
 
 -- The wheel every account starts with: a tank's callouts, with no key until the player picks one.
@@ -181,8 +197,25 @@ function Wheel.Message(wheel, slice)
 	return (slice.text:gsub("{mark}", "{rt" .. icon .. "}"))
 end
 
+-- The lines a callout's spell, item or macro adds. macroBody(name) gives a macro's text as it is
+-- now, so a wheel follows its macro when that changes (MacroStack's own included).
+local function UseLines(use, macroBody, lines)
+	if use.kind == "spell" then
+		lines[#lines + 1] = "/cast " .. use.name
+	elseif use.kind == "item" then
+		lines[#lines + 1] = "/use item:" .. use.id
+	elseif macroBody then
+		for line in ((macroBody(use.name) or "") .. "\n"):gmatch("(.-)\r?\n") do
+			if line ~= "" and line:sub(1, 1) ~= "#" then
+				lines[#lines + 1] = line
+			end
+		end
+	end
+end
+
 -- The macro a callout runs on release, and its length. group: see Wheel.ChatCommand.
-function Wheel.Build(wheel, slice, group)
+-- macroBody: see UseLines (only needed for callouts that run a macro).
+function Wheel.Build(wheel, slice, group, macroBody)
 	local lines = {}
 	if slice.spot ~= "marker" and Wheel.DropsMarker(wheel) then
 		lines[#lines + 1] = ("/cwm %d"):format(wheel.marker)
@@ -196,6 +229,9 @@ function Wheel.Build(wheel, slice, group)
 	if command and slice.text ~= "" then
 		lines[#lines + 1] = command .. " " .. Wheel.Message(wheel, slice)
 	end
+	if slice.use then
+		UseLines(slice.use, macroBody, lines)
+	end
 	if slice.extra ~= "" then
 		lines[#lines + 1] = slice.extra
 	end
@@ -205,10 +241,10 @@ end
 
 -- Everything a wheel's key needs for a fight: { press, cancel, n, macros = { per callout } }.
 -- A callout whose macro is too long for the game gets the cancel macro (it does nothing).
-function Wheel.Plan(wheel, group)
+function Wheel.Plan(wheel, group, macroBody)
 	local plan = { press = Wheel.PressMacro(wheel), cancel = Wheel.CancelMacro(wheel), n = #wheel.slices, macros = {} }
 	for i, slice in ipairs(wheel.slices) do
-		local body, length = Wheel.Build(wheel, slice, group)
+		local body, length = Wheel.Build(wheel, slice, group, macroBody)
 		plan.macros[i] = length <= Wheel.MAX_MACRO and body or plan.cancel
 	end
 	return plan
@@ -234,10 +270,100 @@ function Wheel.Spot(i, n, radius)
 	return radius * math.sin(angle), radius * math.cos(angle)
 end
 
--- A callout's picture: its marker when it drops one, else the icon picked for it.
+-- A callout's picture: its marker when it drops one, else its spell's, item's or macro's own,
+-- else the icon picked for it.
 function Wheel.Icon(wheel, slice)
 	if slice.spot == "marker" then
 		return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. Wheel.MARKERS[wheel.marker].icon
+	elseif slice.tex then
+		return slice.tex
 	end
 	return "Interface\\Icons\\" .. Wheel.ICONS[slice.icon]
+end
+
+-- ----------------------------------------------------------------- ready-made callouts
+
+-- Callouts the page adds with one click. /countdown is the game's own pull timer.
+function Wheel.QuickAdds()
+	return {
+		{ name = L["Ready check"], extra = "/readycheck", icon = 13 },
+		{ name = L["Pull in 10"], extra = "/countdown 10", icon = 4 },
+		{ name = L["Pull in 5"], extra = "/countdown 5", icon = 4 },
+		{ name = L["Cancel pull timer"], extra = "/countdown 0", icon = 12 },
+	}
+end
+
+-- A copy of ready-made callout i, to put on a wheel.
+function Wheel.QuickSlice(i)
+	local quick = Wheel.QuickAdds()[i]
+	return quick and CleanSlice({ name = quick.name, text = "", say = "none", extra = quick.extra, icon = quick.icon })
+end
+
+-- ----------------------------------------------------------------- share codes
+
+-- A wheel as one line of plain letters, to paste to a friend: "MS1" and then the wheel's and
+-- each callout's values, every value with anything but letters and digits written as %XX.
+-- The key stays out of it: that is the other player's to pick.
+local function Escape(value)
+	return (tostring(value):gsub("[^%w]", function(c)
+		return ("%%%02X"):format(c:byte())
+	end))
+end
+local function Unescape(text)
+	return (text:gsub("%%(%x%x)", function(hex)
+		return string.char(tonumber(hex, 16))
+	end))
+end
+
+-- The share code of a wheel.
+function Wheel.Export(wheel)
+	local parts = { "MS1", Escape(wheel.name) .. "," .. wheel.marker .. "," .. wheel.middle }
+	for _, slice in ipairs(wheel.slices) do
+		local use = slice.use or {}
+		local fields = { slice.name, slice.text, slice.say, slice.spot, slice.ping, slice.icon, slice.extra,
+			use.kind or "", use.name or "", use.id or "", slice.tex or "", type(slice.tex) == "number" and "n" or "s" }
+		for i, value in ipairs(fields) do
+			fields[i] = Escape(value)
+		end
+		parts[#parts + 1] = table.concat(fields, ",")
+	end
+	return table.concat(parts, ";")
+end
+
+-- The wheel a share code holds (in shape, without a key), or nil when the text is no share code.
+function Wheel.Import(code)
+	if type(code) ~= "string" then
+		return nil
+	end
+	local parts = {}
+	for part in (code:gsub("%s+", "") .. ";"):gmatch("(.-);") do
+		parts[#parts + 1] = part
+	end
+	if parts[1] ~= "MS1" or not parts[2] then
+		return nil
+	end
+	-- One part's values, in order.
+	local function Fields(part)
+		local out = {}
+		for field in (part .. ","):gmatch("(.-),") do
+			out[#out + 1] = Unescape(field)
+		end
+		return out
+	end
+	local head = Fields(parts[2])
+	local wheel = { name = head[1], key = "", marker = tonumber(head[2]), middle = head[3], slices = {} }
+	for i = 3, #parts do
+		local f = Fields(parts[i])
+		local slice = { name = f[1], text = f[2], say = f[3], spot = f[4], ping = f[5], icon = tonumber(f[6]), extra = f[7] }
+		if f[8] and f[8] ~= "" then
+			slice.use = { kind = f[8], name = f[9], id = tonumber(f[10]) }
+			if f[12] == "n" then
+				slice.tex = tonumber(f[11])
+			elseif f[11] ~= "" then
+				slice.tex = f[11]
+			end
+		end
+		wheel.slices[#wheel.slices + 1] = slice
+	end
+	return Wheel.Clean({ wheel })[1]
 end

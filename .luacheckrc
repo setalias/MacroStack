@@ -17,6 +17,7 @@ read_globals = {
 	"GetMacroIndexByName",
 	"GetMacroSpell",
 	"C_ActionBar",
+	"C_Item",
 	"C_Spell",
 	"C_Timer",
 	"ClearCursor",

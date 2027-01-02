@@ -5,6 +5,9 @@
 -- up. A secure snippet wrapped around the click does the work, so it also runs in a fight:
 --   down: remember where the mouse is, show the ring there, run the press macro
 --   up:   hide the ring, pick the callout by the direction the mouse moved, run its macro
+-- The button is one of the game's press-and-hold buttons ("pressAndHoldAction"): the game runs
+-- its "type" action on the way down and its "typerelease" action on the way up, which is how
+-- one key can act twice.
 -- The snippet only reads what Wheel.Sync wrote onto the button out of combat. The ring's
 -- pictures are plain frames on top of a secure frame: they only draw.
 
@@ -27,7 +30,7 @@ local pending = false -- a change came in a fight: written when it ends
 
 -- The click snippet. self is the wheel's button, down is true on the way down. The sum that
 -- picks a callout is Wheel.Pick's, word for word (the tests run both).
-local SNIPPET = ([[
+local SNIPPET = [[
 	local screen, ring = self:GetFrameRef("screen"), self:GetFrameRef("ring")
 	if down then
 		local x, y = screen:GetMousePosition()
@@ -37,12 +40,15 @@ local SNIPPET = ([[
 		x, y = x * screen:GetWidth(), y * screen:GetHeight()
 		self:SetAttribute("ms-x", x)
 		self:SetAttribute("ms-y", y)
+		local scale = ring:GetScale() or 1 -- offsets count in the ring's own scale
 		ring:ClearAllPoints()
-		ring:SetPoint("CENTER", screen, "BOTTOMLEFT", x, y)
+		ring:SetPoint("CENTER", screen, "BOTTOMLEFT", x / scale, y / scale)
 		ring:SetAttribute("wheel", self:GetAttribute("ms-wheel"))
 		ring:Show()
-		self:SetAttribute("useOnKeyDown", true)
-		self:SetAttribute("macrotext", self:GetAttribute("ms-press") or "")
+		local press = self:GetAttribute("ms-press") or ""
+		self:SetAttribute("type", press ~= "" and "macro" or nil)
+		self:SetAttribute("typerelease", nil)
+		self:SetAttribute("macrotext", press)
 	else
 		ring:Hide()
 		local text = ""
@@ -53,20 +59,34 @@ local SNIPPET = ([[
 			local x, y = screen:GetMousePosition()
 			if x and n > 0 then
 				local dx, dy = x * screen:GetWidth() - ox, y * screen:GetHeight() - oy
-				if dx * dx + dy * dy >= %d then
+				local dead = self:GetAttribute("ms-dead") or 28
+				if dx * dx + dy * dy >= dead * dead then
 					local turn = math.atan2(dx, dy) / (2 * math.pi)
-					pick = math.floor((turn * n + 0.5) %% n) + 1
+					pick = math.floor((turn * n + 0.5) % n) + 1
+				else
+					-- Let go in the middle: nothing, the top callout, or the last one used.
+					local middle = self:GetAttribute("ms-middle")
+					local last = self:GetAttribute("ms-last") or 0
+					if middle == "top" then
+						pick = 1
+					elseif middle == "last" and last <= n then
+						pick = last
+					end
 				end
+			end
+			if pick > 0 then
+				self:SetAttribute("ms-last", pick)
 			end
 			text = pick > 0 and self:GetAttribute("ms-m" .. pick) or self:GetAttribute("ms-cancel") or ""
 		end
 		self:SetAttribute("ms-x", nil)
 		self:SetAttribute("ms-y", nil)
 		self:SetAttribute("ms-pick", pick)
-		self:SetAttribute("useOnKeyDown", false)
+		self:SetAttribute("type", nil)
+		self:SetAttribute("typerelease", text ~= "" and "macro" or nil)
 		self:SetAttribute("macrotext", text)
 	end
-]]):format(Wheel.DEAD * Wheel.DEAD)
+]]
 Wheel.SNIPPET = SNIPPET -- for tests
 
 -- ----------------------------------------------------------------- the ring's pictures
@@ -160,18 +180,39 @@ function Wheel.NewArt(parent, click)
 	return art
 end
 
--- Where the mouse is, in the ring's own measure.
+-- Where the mouse is, in the screen's measure (the one the secure snippet counts in).
 local function Mouse()
 	local x, y = GetCursorPosition()
-	local scale = ns.Number(ring:GetEffectiveScale()) or 1
+	local scale = ns.Number(screen:GetEffectiveScale()) or 1
 	if type(x) ~= "number" or type(y) ~= "number" or scale <= 0 then
 		return nil
 	end
 	return x / scale, y / scale
 end
 
+-- With the right mouse button held the game steers the camera and hides the mouse, so a flick
+-- would go nowhere. The ring lets the mouse go while it is up, and hands it back after when
+-- the button is still held.
+local paused = false
+local function FreeMouse()
+	if type(_G.IsMouselooking) == "function" and _G.IsMouselooking() and type(_G.MouselookStop) == "function" then
+		paused = true
+		_G.MouselookStop()
+	end
+end
+local function ReturnMouse()
+	if paused then
+		paused = false
+		if type(_G.IsMouseButtonDown) == "function" and _G.IsMouseButtonDown("RightButton")
+			and type(_G.MouselookStart) == "function" then
+			_G.MouselookStart()
+		end
+	end
+end
+
 -- The ring came up: draw its wheel, and from then on light the callout the mouse moved toward.
 local function LiveShown(self)
+	FreeMouse()
 	self.wheel = ns.db.wheels[ring:GetAttribute("wheel")]
 	self.ox, self.oy = Mouse()
 	self:Paint(self.wheel, 0)
@@ -183,7 +224,7 @@ local function LiveUpdate(self)
 	if not (x and self.ox and self.wheel) then
 		return
 	end
-	local pick = Wheel.Pick(x - self.ox, y - self.oy, #self.wheel.slices)
+	local pick = Wheel.Pick(x - self.ox, y - self.oy, #self.wheel.slices, ns.db.wheelDead)
 	if pick ~= self.pick then
 		self:Paint(self.wheel, pick)
 	end
@@ -222,6 +263,7 @@ local function Frames()
 	live:SetAllPoints(ring)
 	live:SetScript("OnShow", LiveShown)
 	live:SetScript("OnUpdate", LiveUpdate)
+	live:SetScript("OnHide", ReturnMouse)
 	return true
 end
 
@@ -231,8 +273,7 @@ local function Button(index)
 	if not b then
 		b = CreateFrame("Button", BUTTON .. index, UIParent, "SecureActionButtonTemplate")
 		b:RegisterForClicks("AnyDown", "AnyUp")
-		b:SetAttribute("type", "macro")
-		b:SetAttribute("macrotext", "")
+		b:SetAttribute("pressAndHoldAction", true)
 		b:SetAttribute("ms-wheel", index)
 		_G.SecureHandlerSetFrameRef(b, "screen", screen)
 		_G.SecureHandlerSetFrameRef(b, "ring", ring)
@@ -257,12 +298,15 @@ function Wheel.Sync()
 	end
 	pending = false
 	local group = Compat.Group()
+	ring:SetScale(ns.db.wheelScale)
 	Compat.ClearKeys(screen)
 	for index, wheel in ipairs(ns.db.wheels) do
 		if wheel.key ~= "" and #wheel.slices > 0 then
 			local b = Button(index)
-			local plan = Wheel.Plan(wheel, group)
+			local plan = Wheel.Plan(wheel, group, Compat.MacroBody)
 			b:SetAttribute("ms-n", plan.n)
+			b:SetAttribute("ms-dead", ns.db.wheelDead)
+			b:SetAttribute("ms-middle", wheel.middle)
 			b:SetAttribute("ms-press", plan.press)
 			b:SetAttribute("ms-cancel", plan.cancel)
 			for i = 1, Wheel.MAX_SLICES do
@@ -294,6 +338,7 @@ function Wheel.Setup()
 	ns.db.wheels = type(ns.db.wheels) == "table" and Wheel.Clean(ns.db.wheels) or Wheel.Starter()
 	Wheel.Sync()
 	ns.On("GROUP_ROSTER_UPDATE", Wheel.Sync)
+	ns.On("UPDATE_MACROS", Wheel.Sync) -- a callout that runs a macro follows its macro
 	ns.On("PLAYER_ENTERING_WORLD", Wheel.Sync)
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if pending then

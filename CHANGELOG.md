@@ -6,6 +6,10 @@
 - Callout wheels. Hold a key and your callouts open in a ring around the mouse. Move toward one and let go: it is said in chat and marked in the world in one go. Works in a fight.
 - A world marker lands where you aimed when you pressed the key, not where the mouse ended up after picking.
 - A callout can say a line in your group's chat, drop a world marker, ping the ground or your target, and run one macro line of your own.
+- A callout can also cast a spell, use an item or run one of your macros: drop it on the wheel. A wheel follows its macro when the macro changes.
+- Ready-made callouts: Ready check, Pull in 10, Pull in 5, Cancel pull timer.
+- Letting go in the middle can do nothing, use the top callout, or repeat the last one.
+- Share a wheel with a friend as a code, and set the wheel's size and how far you have to flick.
 - A starting wheel for tanks: Line of sight, Stack here, Kill this first, Wait, Mana break, Watch out. It is off until you give it a key on the new Callouts page.
 
 ## 0.3.1

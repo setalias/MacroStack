@@ -451,7 +451,9 @@ function Mock.Click(button, down)
 	local run = assert(loadstring("local self, button, down = ...\n" .. button.wrap.body))
 	run(button, "LeftButton", down)
 	local ran
-	if (button.attributes.useOnKeyDown and true or false) == down and button.attributes.type == "macro" then
+	-- A press-and-hold button: "type" acts on the way down, "typerelease" on the way up.
+	assert(button.attributes.pressAndHoldAction, "not a press-and-hold button")
+	if button.attributes[down and "type" or "typerelease"] == "macro" then
 		ran = button.attributes.macrotext
 	end
 	if button.hooks.OnClick then

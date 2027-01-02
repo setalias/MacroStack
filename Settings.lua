@@ -500,6 +500,7 @@ local function BuildOptions(page)
 		ns.db.minimapHide = not v
 		Settings.UpdateMinimap()
 	end)
+	ns.Callouts.BuildOptions(page)
 end
 
 -- The Commands page.
@@ -546,6 +547,7 @@ function Settings.Window()
 			end,
 			defaults = ns.DEFAULTS,
 			onReset = function()
+				ns.Wheel.Sync()
 				Stack.Relink()
 			end,
 			pages = PAGES,

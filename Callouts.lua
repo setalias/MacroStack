@@ -109,6 +109,123 @@ function Callouts.SetKey(key)
 	Changed()
 end
 
+-- Puts what the cursor holds (a spell, an item or a macro) on the callout shown, or with
+-- asNew on a new callout named after it. False when the cursor holds nothing a wheel can use.
+function Callouts.Drop(asNew)
+	local thing = Compat.CursorThing()
+	if not thing then
+		return false
+	end
+	local slice
+	if asNew then
+		slice = Callouts.NewSlice()
+		if slice then
+			slice.name, slice.say = Wheel.OneLine(thing.name, 24), "none"
+		end
+	else
+		slice = select(2, Editing())
+	end
+	if not slice then
+		return false
+	end
+	Compat.DropCursor()
+	slice.use = { kind = thing.kind, name = thing.name, id = thing.id }
+	slice.tex = thing.tex
+	Changed()
+	return true
+end
+
+-- Takes the spell, item or macro off the callout shown.
+function Callouts.ClearUse()
+	local _, slice = Editing()
+	if slice and slice.use then
+		slice.use, slice.tex = nil, nil
+		Changed()
+	end
+end
+
+-- Adds ready-made callout i (see Wheel.QuickAdds) to the wheel shown.
+function Callouts.QuickAdd(i)
+	local wheel = Editing()
+	local slice = Wheel.QuickSlice(i)
+	if not wheel or not slice or #wheel.slices >= Wheel.MAX_SLICES then
+		return nil
+	end
+	wheel.slices[#wheel.slices + 1] = slice
+	sliceIndex = #wheel.slices
+	Changed()
+	return slice
+end
+
+-- Adds the wheel a share code holds and shows it. Nil when the text is no share code or there
+-- are as many wheels as there can be.
+function Callouts.Import(code)
+	local wheel = Wheel.Import(code)
+	if not wheel or #ns.db.wheels >= Wheel.MAX_WHEELS then
+		return nil
+	end
+	ns.db.wheels[#ns.db.wheels + 1] = wheel
+	wheelIndex, sliceIndex = #ns.db.wheels, 1
+	Changed()
+	return wheel
+end
+
+local shareWindow -- the window a share code shows in, made on first use
+
+-- Shows the share code of the wheel shown, selected and ready to copy.
+function Callouts.Share()
+	local wheel = Editing()
+	if not wheel then
+		return nil
+	end
+	local code = Wheel.Export(wheel)
+	shareWindow = shareWindow or Kit.NewTextWindow("MacroStackShareWindow")
+	shareWindow:Show(Kit.EscapeText(wheel.name), code)
+	return code
+end
+
+-- ----------------------------------------------------------------- the drop slot
+
+-- The control on the "Cast, use or run" row: drop a spell, an item or a macro on it, right-click
+-- to empty it.
+local function UseSlot(row)
+	local C = Kit.COLORS
+	local b = CreateFrame("Button", nil, row)
+	b:SetSize(32, 32)
+	Kit.Tex(b, C.box):SetAllPoints()
+	Kit.Outline(b, C.border)
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetPoint("TOPLEFT", 2, -2)
+	icon:SetPoint("BOTTOMRIGHT", -2, 2)
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b.name = Kit.Text(b, 11, C.text)
+	b.name:SetPoint("RIGHT", b, "LEFT", -8, 0)
+	b.name:SetJustifyH("RIGHT")
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnReceiveDrag", function()
+		Callouts.Drop(false)
+	end)
+	b:SetScript("OnClick", function(_, button)
+		if button == "RightButton" then
+			Callouts.ClearUse()
+		else
+			Callouts.Drop(false)
+		end
+	end)
+	b.Refresh = function()
+		local _, slice = Editing()
+		local use = slice and slice.use
+		icon:SetTexture(use and (slice.tex or 134400) or nil)
+		b.name:SetText(use and Kit.EscapeText(use.name) or "")
+	end
+	b.Value = function()
+		local _, slice = Editing()
+		return slice and slice.use and slice.use.name
+	end
+	return b
+end
+
 -- ----------------------------------------------------------------- the key button
 
 local MODIFIERS = {
@@ -185,6 +302,8 @@ end
 
 -- ----------------------------------------------------------------- words
 
+local MIDDLE_NAMES = { none = L["Nothing"], top = L["The top callout"], last = L["The last one used"] }
+
 local SAY_NAMES = {
 	group = L["Your group (party, raid or instance)"],
 	party = L["Party"],
@@ -227,7 +346,7 @@ local function Preview()
 		return ""
 	end
 	local group = Compat.Group()
-	local body, length = Wheel.Build(wheel, slice, group)
+	local body, length = Wheel.Build(wheel, slice, group, Compat.MacroBody)
 	local lines = {}
 	local press = Wheel.PressMacro(wheel)
 	if press ~= "" then
@@ -353,6 +472,22 @@ function Callouts.Build(page)
 				Changed()
 			end
 		end, 170, HasWheel)
+	page:Dropdown(L["Let go in the middle"], L["A quick tap of the key does this."], function()
+		local list = {}
+		for i, key in ipairs(Wheel.MIDDLES) do
+			list[i] = { key, MIDDLE_NAMES[key] }
+		end
+		return list
+	end, function()
+		local wheel = Editing()
+		return wheel and wheel.middle
+	end, function(v)
+		local wheel = Editing()
+		if wheel then
+			wheel.middle = v
+			Changed()
+		end
+	end, nil, HasWheel)
 	local wheelButtons
 	wheelButtons = page:Buttons({
 		{ L["New wheel"], 110, function()
@@ -361,13 +496,30 @@ function Callouts.Build(page)
 		{ L["Delete wheel"], 110, TwoClicks(function()
 			return wheelButtons
 		end, 2, L["Delete wheel"], Callouts.DeleteWheel) },
+		{ L["Share this wheel"], 120, function()
+			Callouts.Share()
+		end },
 	})
+	page:Edit(L["Paste a share code"], L["Press Enter and the wheel is added."], function()
+		return ""
+	end, function(text)
+		Callouts.Import(text)
+	end, 200, 8000)
 
-	page:Section(L["Callouts"], L["click one to change it"])
+	page:Section(L["Callouts"], L["click one to change it, or drop a spell, item or macro on the wheel"])
 	local art = Wheel.NewArt(page.content, function(i)
-		Callouts.Select(nil, i)
+		if not Callouts.Drop(true) then
+			Callouts.Select(nil, i)
+		end
 	end)
 	Callouts.art = art
+	art:EnableMouse(true)
+	art:SetScript("OnReceiveDrag", function()
+		Callouts.Drop(true)
+	end)
+	art:SetScript("OnMouseUp", function()
+		Callouts.Drop(true)
+	end)
 	page:Add({
 		refresh = function()
 			local wheel, _, _, s = Editing()
@@ -394,6 +546,14 @@ function Callouts.Build(page)
 			Callouts.Move(1)
 		end },
 	})
+
+	local quick = {}
+	for i, q in ipairs(Wheel.QuickAdds()) do
+		quick[i] = { q.name, 112, function()
+			Callouts.QuickAdd(i)
+		end }
+	end
+	page:Buttons(quick)
 
 	page:Section(L["Callout"])
 	SliceEdit(page, L["Name"], nil, "name", 170, 24)
@@ -443,10 +603,33 @@ function Callouts.Build(page)
 		local _, slice = Editing()
 		return slice ~= nil and slice.spot ~= "marker" -- a marker callout wears its marker
 	end)
+	Callouts.useRow = page:Row(L["Cast, use or run"], L["Drop a spell, an item or a macro here. Right-click empties it."],
+		UseSlot, HasSlice)
 	SliceEdit(page, L["Extra macro line"], L["One line of any macro, run after the message."], "extra", 300,
 		Wheel.MAX_EXTRA)
 	local preview = page:Text("", 11, Kit.COLORS.dim)
 	preview.refresh = function()
 		preview.fs:SetText(Preview())
 	end
+end
+
+-- The sliders every wheel shares, for the Options page.
+function Callouts.BuildOptions(page)
+	page:Section(L["Callout wheels"])
+	page:Slider(L["Wheel size"], nil, 70, 140, 5, function()
+		return math.floor(ns.db.wheelScale * 100 + 0.5)
+	end, function(v)
+		ns.db.wheelScale = v / 100
+		Wheel.Sync()
+	end, function(v)
+		return ("%d%%"):format(v)
+	end)
+	page:Slider(L["Flick distance"], L["How far the mouse moves before a callout is picked."], 12, 60, 2, function()
+		return ns.db.wheelDead
+	end, function(v)
+		ns.db.wheelDead = v
+		Wheel.Sync()
+	end, function(v)
+		return ("%d"):format(v)
+	end)
 end

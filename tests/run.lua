@@ -933,7 +933,7 @@ test("wheel: letting go in the middle takes the marker away and says nothing", f
 	eq(Mock.Click(button, false), "/cwm 1")
 	eq(ns.Wheel.last, nil)
 	-- A release with no press before it (the key was held through a reload) does nothing at all.
-	eq(Mock.Click(button, false), "")
+	eq(Mock.Click(button, false), nil)
 end)
 
 test("wheel: the snippet and Wheel.Pick agree all the way round", function()
@@ -964,7 +964,7 @@ test("wheel: alone, a group callout shows on your own screen", function()
 	state.mouse = { 500, 500 }
 	Mock.Click(button, true)
 	state.mouse = { 500, 600 }
-	eq(Mock.Click(button, false), "", "nothing to say it in")
+	eq(Mock.Click(button, false), nil, "nothing to say it in, and the marker stays")
 	eq(Mock.errors[#Mock.errors], "Stay here. I'm pulling the next pack to {rt6}.")
 end)
 
@@ -1028,6 +1028,98 @@ test("callouts page: builds, selects, adds, moves, removes and sets keys", funct
 	C.DeleteWheel()
 	eq(#ns.db.wheels, 1)
 	eq(next(state.keys), nil, "the deleted wheel's key is free again")
+	ns.Settings.Toggle()
+end)
+
+test("wheel: a spell, an item or a macro on a callout, and the macro is followed", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, wheel, button = WheelLogin(state)
+	ns.Settings.Open("callouts")
+	local C = ns.Callouts
+	state.cursor = { "spell", 8042 } -- Earth Shock in the mock's spellbook
+	eq(C.Drop(true), true)
+	local slice = wheel.slices[#wheel.slices]
+	eq(slice.use.kind, "spell")
+	eq(slice.name, slice.use.name)
+	eq(state.cursor, nil, "the cursor is empty again")
+	eq(button:GetAttribute("ms-m" .. #wheel.slices), "/cwm 1\n/cast " .. slice.use.name)
+	eq(ns.Wheel.Icon(wheel, slice), slice.tex)
+	-- A macro: its text as it is now, without the # lines, and again after it changes.
+	state.macros[#state.macros + 1] = { name = "Burst", body = "#showtooltip\n/cast Bloodlust\n/use 13" }
+	slice.use = { kind = "macro", name = "Burst" }
+	ns.Wheel.Sync()
+	eq(button:GetAttribute("ms-m" .. #wheel.slices), "/cwm 1\n/cast Bloodlust\n/use 13")
+	state.macros[#state.macros].body = "/cast Heroism"
+	Mock.Fire("UPDATE_MACROS")
+	eq(button:GetAttribute("ms-m" .. #wheel.slices), "/cwm 1\n/cast Heroism")
+	slice.use = { kind = "item", name = "Healthstone", id = 5512 }
+	eq(ns.Wheel.Build(wheel, slice, "party"), "/cwm 1\n/use item:5512")
+	C.ClearUse()
+	eq(slice.use, nil)
+	eq(C.Drop(false), false, "nothing on the cursor")
+	ns.Settings.Toggle()
+end)
+
+test("wheel: letting go in the middle can use the top callout or the last one", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, wheel, button = WheelLogin(state)
+	wheel.middle = "top"
+	ns.Wheel.Sync()
+	Mock.Click(button, true)
+	eq(Mock.Click(button, false), "/p Stay here. I'm pulling the next pack to {rt6}.")
+	wheel.middle = "last"
+	ns.Wheel.Sync()
+	state.mouse = { 500, 500 }
+	Mock.Click(button, true)
+	state.mouse = { 500, 400 } -- straight down: callout 4 of 6
+	eq(Mock.Click(button, false), "/cwm 1\n/p Wait, don't pull yet.")
+	state.mouse = { 500, 500 }
+	Mock.Click(button, true)
+	eq(Mock.Click(button, false), "/cwm 1\n/p Wait, don't pull yet.", "a tap repeats it")
+end)
+
+test("wheel: the flick distance setting is the one the key uses", function()
+	local state = Mock.DefaultState()
+	state.group = "party"
+	local ns, _, button = WheelLogin(state)
+	ns.db.wheelDead = 60
+	ns.Wheel.Sync()
+	state.mouse = { 500, 500 }
+	Mock.Click(button, true)
+	state.mouse = { 500, 550 }
+	eq(Mock.Click(button, false), "/cwm 1", "50 is inside 60")
+	eq(ns.Wheel.Pick(0, 50, 6, 60), 0)
+end)
+
+test("wheel: a share code brings the whole wheel over, without the key", function()
+	local ns, wheel = WheelLogin(Mock.DefaultState())
+	wheel.middle = "last"
+	wheel.slices[2].use = { kind = "item", name = "Healthstone; big, 100%", id = 5512 }
+	wheel.slices[2].tex = 135230
+	local code = ns.Wheel.Export(wheel)
+	eq(code:find("^MS1;") ~= nil, true)
+	eq(code:find("[^%w%%,;]"), nil, "plain letters only")
+	local copy = ns.Wheel.Import("  " .. code .. "\n")
+	eq(copy.key, "")
+	eq(copy.name, wheel.name)
+	eq(copy.middle, "last")
+	eq(#copy.slices, #wheel.slices)
+	for i, slice in ipairs(wheel.slices) do
+		eq(ns.Wheel.Build(copy, copy.slices[i], "raid"), ns.Wheel.Build(wheel, slice, "raid"), "callout " .. i)
+		eq(copy.slices[i].name, slice.name)
+	end
+	eq(copy.slices[2].use.name, "Healthstone; big, 100%")
+	eq(copy.slices[2].tex, 135230)
+	eq(ns.Wheel.Import("hello"), nil)
+	eq(ns.Wheel.Import(nil), nil)
+	ns.Settings.Open("callouts")
+	eq(ns.Callouts.Import(code) ~= nil, true)
+	eq(#ns.db.wheels, 2)
+	eq(ns.Callouts.Share(), ns.Wheel.Export(ns.db.wheels[2]))
+	ns.Callouts.QuickAdd(1)
+	eq(ns.db.wheels[2].slices[#ns.db.wheels[2].slices].extra, "/readycheck")
 	ns.Settings.Toggle()
 end)
 

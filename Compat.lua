@@ -290,6 +290,28 @@ function Compat.CursorSpell()
 	return nil
 end
 
+-- What the cursor holds, for a callout wheel: { kind = "spell" | "item" | "macro", name = ,
+-- id = (spell or item ID), tex = its picture }, or nil for anything else.
+function Compat.CursorThing()
+	if type(GetCursorInfo) ~= "function" then
+		return nil
+	end
+	local kind, a, _, spellID = GetCursorInfo()
+	if kind == "spell" then
+		local facts = Compat.Spell(ns.Number(spellID))
+		return facts and { kind = "spell", name = facts.name, id = facts.id, tex = facts.icon }
+	elseif kind == "item" then
+		local id = ns.Number(a)
+		local name = id and ns.String(C_Item.GetItemNameByID(id))
+		return name and { kind = "item", name = name, id = id, tex = ns.Known(C_Item.GetItemIconByID(id)) }
+	elseif kind == "macro" and type(GetMacroInfo) == "function" then
+		local name, icon = GetMacroInfo(a)
+		name = ns.String(name)
+		return name and { kind = "macro", name = name, tex = ns.Known(icon) }
+	end
+	return nil
+end
+
 -- Empties the cursor.
 function Compat.DropCursor()
 	ClearCursor()
