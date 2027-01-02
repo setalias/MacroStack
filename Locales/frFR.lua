@@ -214,7 +214,6 @@ ns.AddLocale("frFR", {
 	["Back up"] = "Reculez",
 	["CC %t"] = "Contrôlez %t",
 	["CC this"] = "Contrôlez ceci",
-	["Heal me"] = "Soignez-moi",
 	["Interrupt %t"] = "Interrompez %t",
 	["Interrupt this"] = "Interrompez ceci",
 	["More callouts"] = "Plus d'annonces",

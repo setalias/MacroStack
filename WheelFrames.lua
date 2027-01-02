@@ -629,10 +629,20 @@ function Wheel.Setup()
 	end
 	-- The second starting wheel is on Shift + the first wheel's key, when that is free. Wheels
 	-- saved before it existed get it once. TODO: take the second half out before the release.
-	if not fresh and ns.db.wheelMore ~= 1 and #ns.db.wheels < Wheel.MAX_WHEELS then
+	if not fresh and not ns.db.wheelMore and #ns.db.wheels < Wheel.MAX_WHEELS then
 		ns.db.wheels[#ns.db.wheels + 1] = Wheel.More()
 	end
-	ns.db.wheelMore = 1
+	-- "Heal me" was on that wheel for one test build. TODO: take this out before the release.
+	if ns.db.wheelMore == 1 then
+		for _, wheel in ipairs(ns.db.wheels) do
+			for i = #wheel.slices, 1, -1 do
+				if wheel.slices[i].text == "Heal me" and #wheel.slices > 1 then
+					table.remove(wheel.slices, i)
+				end
+			end
+		end
+	end
+	ns.db.wheelMore = 2
 	Wheel.Follow(ns.db.wheels, Compat.KeyAction)
 	if ns.db.wheelAsk then
 		C_Timer.After(4, function()

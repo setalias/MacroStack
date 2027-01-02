@@ -184,7 +184,6 @@ local function Ready()
 		cc = { name = L["CC this"], text = L["CC %t"], icon = 10, raid = 5 },
 		pull = { name = L["Pulling now"], text = L["Pulling now"], icon = 1 },
 		back = { name = L["Back up"], text = L["Back up"], icon = 8 },
-		heal = { name = L["Heal me"], text = L["Heal me"], icon = 5 },
 		ready = { name = L["Ready check"], text = "", say = "none", extra = "/readycheck", icon = 23 },
 		pull10 = { name = L["Pull in 10"], text = "", say = "none", extra = "/countdown 10", icon = 15 },
 		pull5 = { name = L["Pull in 5"], text = "", say = "none", extra = "/countdown 5", icon = 15 },
@@ -194,7 +193,7 @@ end
 -- The order the page offers them in.
 local QUICK = {
 	"first", "second", "attack", "watch", "onmyway", "assist", "interrupt", "cc", "sight", "stack",
-	"pull", "wait", "back", "heal", "mana", "ready", "pull10", "pull5", "nopull",
+	"pull", "wait", "back", "mana", "ready", "pull10", "pull5", "nopull",
 }
 
 -- The ready-made callouts named by keys, in that order.
@@ -235,7 +234,7 @@ function Wheel.More()
 		follow = true, -- whatever key the first wheel gets, this one is Shift + that key
 		marker = 1,
 		middle = "stay",
-		slices = Pack({ "onmyway", "interrupt", "cc", "pull", "back", "heal", "assist", "ready" }),
+		slices = Pack({ "onmyway", "interrupt", "cc", "pull", "back", "assist", "ready" }),
 	} })[1]
 end
 
