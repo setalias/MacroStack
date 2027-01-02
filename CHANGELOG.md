@@ -13,7 +13,7 @@
 - Ready-made callouts: Ready check, Pull in 10, Pull in 5, Cancel pull timer.
 - Letting go in the middle can do nothing, use the top callout, or repeat the last one.
 - Share a wheel with a friend as a code, and set the wheel's size and how far you have to flick.
-- A starting wheel for tanks: Line of sight, Stack here, Kill this first, Wait, Mana break, Watch out. It is off until you give it a key on the new Callouts page.
+- A starting wheel for tanks: Line of sight, Stack here, Kill this first, Kill this second, Wait, Mana break, Watch out. It sits on the middle mouse button, which the wheel takes over from the game's Move and steer. Change or remove the key on the new Callouts page.
 
 ## 0.3.1
 

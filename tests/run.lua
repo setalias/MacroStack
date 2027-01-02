@@ -846,13 +846,15 @@ local function WheelLogin(state)
 	return ns, ns.db.wheels[1], ns.Wheel.buttons[1]
 end
 
-test("wheel: the starter wheel has no key and takes none", function()
+test("wheel: the starter wheel is on the middle mouse button; without a key a wheel takes none", function()
 	local state = Mock.DefaultState()
 	local ns = Login(state)
 	eq(#ns.db.wheels, 1)
-	eq(ns.db.wheels[1].key, "")
+	eq(ns.db.wheels[1].key, "BUTTON3")
+	eq(state.keys.BUTTON3, "MacroStackWheel1", "over the game's own use of that button")
+	ns.db.wheels[1].key = ""
+	ns.Wheel.Sync()
 	eq(next(state.keys), nil, "no key taken")
-	eq(ns.Wheel.buttons[1], nil, "no button made")
 end)
 
 test("wheel: Pick goes clockwise from the top, and nothing inside the dead zone", function()
