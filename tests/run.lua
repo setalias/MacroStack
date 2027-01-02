@@ -1207,7 +1207,7 @@ test("wheel: a spell, an item or a macro on a callout, and the macro is followed
 	eq(ns.Wheel.Badge(wheel, wheel.slices[4]), nil, "the cross is its picture already")
 	eq(ns.Wheel.Icon(wheel, wheel.slices[7]), "atlas:Ping_Wheel_Icon_Warning")
 	eq(ns.Wheel.Badge(wheel, wheel.slices[7]), nil)
-	eq(ns.Wheel.Picture(ns.Wheel.QuickAdds()[15].icon), "Interface\\RaidFrame\\ReadyCheck-Ready")
+	eq(ns.Wheel.Picture(ns.Wheel.QuickAdds()[16].icon), "Interface\\RaidFrame\\ReadyCheck-Ready")
 	eq(ns.Wheel.Badge(wheel, wheel.slices[5]), nil)
 	-- A macro: its text as it is now, without the # lines, and again after it changes.
 	state.macros[#state.macros + 1] = { name = "Burst", body = "#showtooltip\n/cast Bloodlust\n/use 13" }
@@ -1282,13 +1282,13 @@ test("wheel: a share code brings the whole wheel over, without the key", functio
 	eq(ns.Callouts.Import(code) ~= nil, true)
 	eq(#ns.db.wheels, 3)
 	eq(ns.Callouts.Share(), ns.Wheel.Export(ns.db.wheels[3]))
-	ns.Callouts.QuickAdd(15)
+	ns.Callouts.QuickAdd(16)
 	eq(ns.db.wheels[3].slices[#ns.db.wheels[3].slices].extra, "/readycheck")
 	-- Every ready-made callout makes a macro that fits.
 	for i, quick in ipairs(ns.Wheel.QuickAdds()) do
 		eq(ns.Wheel.QuickSlice(i).name, quick.name)
 	end
-	eq(#ns.Wheel.QuickAdds(), 18)
+	eq(#ns.Wheel.QuickAdds(), 19)
 	ns.Settings.Toggle()
 end)
 
