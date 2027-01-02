@@ -28,7 +28,7 @@ local BUTTON = "MacroStackWheel" -- the secure buttons are MacroStackWheel1, 2, 
 
 local screen -- a secure frame over the whole screen: the mouse position is read against it
 local ring -- the secure frame the snippet moves to the mouse and shows
-local BASE = 1.2 -- how large the ring is drawn at a wheel size of 100%
+local BASE = 1.38 -- how large the ring is drawn at a wheel size of 100%
 -- Air between a picture and its name: some painted ones reach the edge of their square, some
 -- bring room of their own.
 local GAPS = { kill = 5, mana = 1, flare = 1 }
@@ -312,7 +312,7 @@ function Wheel.NewArt(parent, click)
 			local line = self.lines[i]
 			if slice then
 				local lit = i == pick
-				local scale = (lit and 1.15 or 1) * self.shrink
+				local scale = (lit and 1.08 or 1) * self.shrink
 				local x, y = Wheel.Spot(i, n, RADIUS)
 				tile:SetScale(scale)
 				tile:ClearAllPoints()
