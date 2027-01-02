@@ -965,7 +965,8 @@ test("wheel: alone, a group callout shows on your own screen", function()
 	Mock.Click(button, true)
 	state.mouse = { 500, 600 }
 	eq(Mock.Click(button, false), nil, "nothing to say it in, and the marker stays")
-	eq(Mock.errors[#Mock.errors], "Stay here. I'm pulling the next pack to {rt6}.")
+	eq(Mock.errors[#Mock.errors]:find("Stay here. I'm pulling the next pack to |TInterface\\TargetingFrame\\UI-RaidTargetingIcon_6:0|t.", 1, true), 1)
+	eq(#Mock.ns.db.wheelLog, 1)
 end)
 
 test("wheel: the chat follows the group, and a change in a fight waits", function()

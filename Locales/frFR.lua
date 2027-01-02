@@ -213,4 +213,5 @@ ns.AddLocale("frFR", {
 	["Pings are turned off in the game's settings."] = "Les pings sont désactivés dans les options du jeu.",
 	["This game client has no pings."] = "Ce client de jeu n'a pas de pings.",
 	["The game refused the wheel's key. See /ms help."] = "Le jeu a refusé la touche de la roue. Voir /ms help.",
+	["Alone: only you see this."] = "Seul : vous seul voyez ceci.",
 })

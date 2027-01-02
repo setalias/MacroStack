@@ -448,6 +448,17 @@ function Compat.SetPicture(texture, picture, fallback)
 	end
 end
 
+-- Shows text in the middle of the player's own screen, the way a raid warning shows. Nobody
+-- else sees it.
+function Compat.ShowAlone(text)
+	local frame, info = _G.RaidWarningFrame, _G.ChatTypeInfo and _G.ChatTypeInfo.RAID_WARNING
+	if type(_G.RaidNotice_AddMessage) == "function" and frame and info then
+		_G.RaidNotice_AddMessage(frame, text, info)
+	else
+		UIErrorsFrame:AddMessage(text, 1, 0.82, 0)
+	end
+end
+
 -- Takes back every key given out in owner's name. Out of combat only.
 function Compat.ClearKeys(owner)
 	if type(_G.ClearOverrideBindings) == "function" then

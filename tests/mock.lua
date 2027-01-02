@@ -246,6 +246,7 @@ local function Install(state)
 		assert(not state.combat, "bindings cannot change in combat")
 		state.keys[key] = button
 	end
+	_G.date = os.date
 	_G.LE_PARTY_CATEGORY_INSTANCE = 2
 	_G.IsInGroup = function(category)
 		if category == 2 then

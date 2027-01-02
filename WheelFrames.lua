@@ -232,14 +232,33 @@ end
 
 -- ----------------------------------------------------------------- the key
 
--- After a release: said to nobody because the player is alone, a callout shows on screen
--- instead, so a wheel can be tried without a group.
+-- After a release: alone there is nobody to say a callout to, so it shows in the middle of the
+-- player's own screen instead (the way a raid warning does), and a wheel can be tried without a
+-- group. Markers in the text are drawn as their pictures, as chat would.
 function Wheel.Released(index, pick)
 	local wheel = ns.db.wheels[index]
 	local slice = wheel and wheel.slices[pick]
 	Wheel.last = slice -- for tests
-	if slice and slice.say == "group" and slice.text ~= "" and not Compat.Group() then
-		UIErrorsFrame:AddMessage(Wheel.Message(wheel, slice), 1, 0.82, 0)
+	-- A short trail of what the key did, read from the saved file when a wheel misbehaves.
+	-- TODO: take this out before the release.
+	local log = type(ns.db.wheelLog) == "table" and ns.db.wheelLog or {}
+	ns.db.wheelLog = log
+	log[#log + 1] = ("%s wheel %s pick %s of %s group %s"):format(date("%H:%M:%S"), tostring(index), tostring(pick),
+		tostring(wheel and #wheel.slices), tostring(Compat.Group()))
+	if #log > 20 then
+		table.remove(log, 1)
+	end
+	if not slice or Compat.Group() then
+		return
+	end
+	local text
+	if slice.say == "group" and slice.text ~= "" then
+		text = Wheel.Message(wheel, slice):gsub("{rt(%d)}", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%1:0|t")
+	elseif slice.spot == "marker" then
+		text = slice.name
+	end
+	if text then
+		Compat.ShowAlone(text .. "\n|cff999999" .. L["Alone: only you see this."] .. "|r")
 	end
 end
 
