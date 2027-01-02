@@ -642,7 +642,17 @@ function Wheel.Setup()
 			end
 		end
 	end
-	ns.db.wheelMore = 2
+	-- And "On my way" was the name of "Move here". TODO: take this out before the release.
+	if ns.db.wheelMore == 1 or ns.db.wheelMore == 2 then
+		for _, wheel in ipairs(ns.db.wheels) do
+			for _, slice in ipairs(wheel.slices) do
+				if slice.name == L["On my way"] and slice.spot == "ping" and slice.ping == "onmyway" then
+					slice.name = L["Move here"]
+				end
+			end
+		end
+	end
+	ns.db.wheelMore = 3
 	Wheel.Follow(ns.db.wheels, Compat.KeyAction)
 	if ns.db.wheelAsk then
 		C_Timer.After(4, function()

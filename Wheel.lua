@@ -175,7 +175,8 @@ local function Ready()
 		wait = { name = L["Wait"], text = L["Wait, don't pull yet"], icon = 4 },
 		mana = { name = L["Mana break"], text = L["Mana break"], icon = 6 },
 		watch = { name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 19 },
-		onmyway = { name = L["On my way"], text = "", say = "none", spot = "ping", ping = "onmyway", icon = 22 },
+		-- Players use the game's "On my way" ping to say "come here".
+		onmyway = { name = L["Move here"], text = "", say = "none", spot = "ping", ping = "onmyway", icon = 22 },
 		assist = { name = L["Assist"], text = "", say = "none", spot = "ping", ping = "assist", icon = 21 },
 		attack = { name = L["Attack this"], text = "", say = "none", spot = "pingtarget", ping = "attack",
 			icon = 20 },

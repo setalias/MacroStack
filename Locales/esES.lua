@@ -219,6 +219,7 @@ ns.AddLocale("esES", {
 	["Interrupt this"] = "Interrumpid esto",
 	["More callouts"] = "Más avisos",
 	["Pulling now"] = "Tiro ahora",
+	["Move here"] = "Venid aquí",
 	["Flick distance"] = "Distancia del gesto",
 	["How far the mouse moves before a callout is picked."] = "Cuánto se mueve el ratón antes de elegir un aviso.",
 	["Let go in the middle"] = "Soltar en el centro",
