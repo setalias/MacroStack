@@ -210,7 +210,6 @@ ns.AddLocale("esES", {
 	["Move section counterclockwise"] = "Mover sección en sentido antihorario",
 	["Delete section from wheel"] = "Borrar sección de la rueda",
 	["Click again to confirm delete"] = "Clic de nuevo para borrar",
-	["Cancel"] = "Cancelar",
 	["Flick distance"] = "Distancia del gesto",
 	["How far the mouse moves before a callout is picked."] = "Cuánto se mueve el ratón antes de elegir un aviso.",
 	["Let go in the middle"] = "Soltar en el centro",
