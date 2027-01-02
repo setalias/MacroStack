@@ -32,7 +32,7 @@ Wheel.DEAD = 28 -- how far the mouse has to move from where the key went down be
 -- What letting go in the middle does: nothing, the callout at the top, the last one used, or the
 -- wheel stays open and the next left click picks.
 Wheel.MIDDLES = { "none", "top", "last", "stay" }
-local MIDDLE_OK = { none = true, top = true, last = true }
+local MIDDLE_OK = { none = true, top = true, last = true, stay = true }
 local USE_OK = { spell = true, item = true, macro = true }
 
 -- World markers as /wm numbers them, with the raid target icon each one looks like (for the

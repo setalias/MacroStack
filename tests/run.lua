@@ -853,6 +853,7 @@ test("wheel: the starter wheel is on the middle mouse button; without a key a wh
 	eq(#ns.db.wheels, 1)
 	eq(ns.db.wheels[1].key, "BUTTON3")
 	eq(ns.db.wheels[1].middle, "stay", "a tap leaves it open for a click")
+	eq(ns.Wheel.Clean(ns.db.wheels)[1].middle, "stay", "and it is still so after the next login")
 	eq(state.keys.BUTTON3, "MacroStackWheel1", "over the game's own use of that button")
 	ns.db.wheels[1].key = ""
 	ns.Wheel.Sync()
