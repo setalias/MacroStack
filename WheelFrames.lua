@@ -627,6 +627,13 @@ function Wheel.Setup()
 		ns.db.wheelAsk = start.key
 		start.key = ""
 	end
+	-- The second starting wheel is on Shift + the first wheel's key, when that is free. Wheels
+	-- saved before it existed get it once. TODO: take the second half out before the release.
+	if not fresh and ns.db.wheelMore ~= 1 and #ns.db.wheels < Wheel.MAX_WHEELS then
+		ns.db.wheels[#ns.db.wheels + 1] = Wheel.More()
+	end
+	ns.db.wheelMore = 1
+	Wheel.Follow(ns.db.wheels, Compat.KeyAction)
 	if ns.db.wheelAsk then
 		C_Timer.After(4, function()
 			ns.Callouts.AskKey()
@@ -641,8 +648,11 @@ function Wheel.Setup()
 		for _, slice in ipairs(starter) do
 			painted[slice.name] = slice
 		end
-		local ready = Wheel.QuickAdds()[1]
-		painted[ready.name] = { icon = ready.icon, raid = 0 }
+		for _, quick in ipairs(Wheel.QuickAdds()) do
+			if quick.extra == "/readycheck" then
+				painted[quick.name] = { icon = quick.icon, raid = 0 }
+			end
+		end
 		for _, wheel in ipairs(ns.db.wheels) do
 			local first, second
 			for i, slice in ipairs(wheel.slices) do

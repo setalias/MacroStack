@@ -106,6 +106,8 @@ function Callouts.SetKey(key)
 		other.key = ""
 	end
 	wheel.key = key
+	wheel.follow = nil -- a key of its own from here on
+	Wheel.Follow(ns.db.wheels, Compat.KeyAction)
 	Changed()
 end
 
@@ -699,13 +701,20 @@ function Callouts.Build(page)
 			quickNote.fs:SetText(L["Ready-made callouts. Click one to add it to the wheel:"])
 		end
 	end
+	-- Four to a row, so every one of them fits the page.
 	local quick = {}
 	for i, q in ipairs(Wheel.QuickAdds()) do
-		quick[i] = { q.name, 112, function()
+		quick[#quick + 1] = { q.name, 118, function()
 			Callouts.QuickAdd(i)
 		end }
+		if #quick == 4 then
+			page:Buttons(quick)
+			quick = {}
+		end
 	end
-	page:Buttons(quick)
+	if #quick > 0 then
+		page:Buttons(quick)
+	end
 
 	page:Section(L["Callout"])
 	page:Buttons({

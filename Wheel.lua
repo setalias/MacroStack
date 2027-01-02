@@ -136,6 +136,7 @@ function Wheel.Clean(wheels)
 		if type(wheel) == "table" and #out < Wheel.MAX_WHEELS then
 			wheel.name = OneLine(wheel.name, 24)
 			wheel.key = type(wheel.key) == "string" and wheel.key or ""
+			wheel.follow = wheel.follow == true or nil -- its key is Shift + the first wheel's key
 			wheel.marker = Whole(wheel.marker, 1, #Wheel.MARKERS, 1)
 			wheel.middle = MIDDLE_OK[wheel.middle] and wheel.middle or "none"
 			local slices = {}
@@ -161,25 +162,95 @@ function Wheel.NewWheel()
 	return { name = L["My wheel"], key = "", marker = 1, middle = "stay", slices = { Wheel.NewSlice() } }
 end
 
--- The wheel every account starts with: a tank's callouts on the middle mouse button.
-function Wheel.Starter()
+-- Every ready-made callout, by a short name of its own. Where the game has a picture for what a
+-- callout does (a ping, a target icon, the ready check), that is its picture.
+local function Ready()
+	return {
+		sight = { name = L["Line of sight"], text = L["Stay here, I'm pulling the next pack to {mark}"],
+			spot = "marker", icon = 12 },
+		stack = { name = L["Stack here"], text = L["Stack on {mark}"], spot = "marker", icon = 14 },
+		first = { name = L["Kill this first"], text = L["Kill %t first"], spot = "pingtarget", ping = "attack",
+			icon = 18, raid = 8 },
+		second = { name = L["Kill this second"], text = L["Kill %t second"], icon = 17, raid = 7 },
+		wait = { name = L["Wait"], text = L["Wait, don't pull yet"], icon = 4 },
+		mana = { name = L["Mana break"], text = L["Mana break"], icon = 6 },
+		watch = { name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 19 },
+		onmyway = { name = L["On my way"], text = "", say = "none", spot = "ping", ping = "onmyway", icon = 22 },
+		assist = { name = L["Assist"], text = "", say = "none", spot = "ping", ping = "assist", icon = 21 },
+		attack = { name = L["Attack this"], text = "", say = "none", spot = "pingtarget", ping = "attack",
+			icon = 20 },
+		interrupt = { name = L["Interrupt this"], text = L["Interrupt %t"], spot = "pingtarget", ping = "warning",
+			icon = 7 },
+		cc = { name = L["CC this"], text = L["CC %t"], icon = 10, raid = 5 },
+		pull = { name = L["Pulling now"], text = L["Pulling now"], icon = 1 },
+		back = { name = L["Back up"], text = L["Back up"], icon = 8 },
+		heal = { name = L["Heal me"], text = L["Heal me"], icon = 5 },
+		ready = { name = L["Ready check"], text = "", say = "none", extra = "/readycheck", icon = 23 },
+		pull10 = { name = L["Pull in 10"], text = "", say = "none", extra = "/countdown 10", icon = 15 },
+		pull5 = { name = L["Pull in 5"], text = "", say = "none", extra = "/countdown 5", icon = 15 },
+		nopull = { name = L["Cancel pull timer"], text = "", say = "none", extra = "/countdown 0", icon = 4 },
+	}
+end
+-- The order the page offers them in.
+local QUICK = {
+	"first", "second", "attack", "watch", "onmyway", "assist", "interrupt", "cc", "sight", "stack",
+	"pull", "wait", "back", "heal", "mana", "ready", "pull10", "pull5", "nopull",
+}
+
+-- The ready-made callouts named by keys, in that order.
+local function Pack(keys)
+	local ready, slices = Ready(), {}
+	for i, key in ipairs(keys) do
+		slices[i] = ready[key]
+	end
+	return slices
+end
+
+-- Gives every wheel that follows the first one (wheel.follow) Shift + the first wheel's key, or
+-- no key when the first has none, has Shift in it already, or the shifted key is in use: by
+-- another wheel, or by the game (bound(key) says so).
+function Wheel.Follow(wheels, bound)
+	local first = wheels[1] and wheels[1].key or ""
+	for i, wheel in ipairs(wheels) do
+		if i > 1 and wheel.follow then
+			local key = (first ~= "" and not first:find("SHIFT%-")) and ("SHIFT-" .. first) or ""
+			for j, other in ipairs(wheels) do
+				if j ~= i and not other.follow and other.key == key then
+					key = ""
+				end
+			end
+			if key ~= "" and bound and bound(key) then
+				key = ""
+			end
+			wheel.key = key
+		end
+	end
+end
+
+-- The second starting wheel: the finer calls, on Shift + the middle mouse button.
+function Wheel.More()
 	return Wheel.Clean({ {
+		name = L["More callouts"],
+		key = "SHIFT-BUTTON3",
+		follow = true, -- whatever key the first wheel gets, this one is Shift + that key
+		marker = 1,
+		middle = "stay",
+		slices = Pack({ "onmyway", "interrupt", "cc", "pull", "back", "heal", "assist", "ready" }),
+	} })[1]
+end
+
+-- The wheels every account starts with: a tank's callouts on the middle mouse button, and the
+-- finer calls on Shift + the middle mouse button.
+function Wheel.Starter()
+	local wheels = Wheel.Clean({ {
 		name = L["Callouts"],
 		key = "BUTTON3", -- the middle mouse button; the wheel takes it over from the game's "Move and steer"
 		marker = 1,
 		middle = "stay", -- a tap leaves the wheel open for a click
-		slices = {
-			{ name = L["Line of sight"], text = L["Stay here, I'm pulling the next pack to {mark}"], spot = "marker",
-				icon = 12 },
-			{ name = L["Stack here"], text = L["Stack on {mark}"], spot = "marker", icon = 14 },
-			{ name = L["Kill this first"], text = L["Kill %t first"], spot = "pingtarget", ping = "attack", icon = 18,
-				raid = 8 },
-			{ name = L["Kill this second"], text = L["Kill %t second"], icon = 17, raid = 7 },
-			{ name = L["Wait"], text = L["Wait, don't pull yet"], icon = 4 },
-			{ name = L["Mana break"], text = L["Mana break"], icon = 6 },
-			{ name = L["Watch out"], text = "", say = "none", spot = "ping", ping = "warning", icon = 19 },
-		},
+		slices = Pack({ "sight", "stack", "first", "second", "wait", "mana", "watch" }),
 	} })
+	wheels[2] = Wheel.More()
+	return wheels
 end
 
 -- ----------------------------------------------------------------- the macros
@@ -378,20 +449,16 @@ end
 
 -- ----------------------------------------------------------------- ready-made callouts
 
--- Callouts the page adds with one click. /countdown is the game's own pull timer.
+-- Callouts the page adds with one click: every ready-made one. /countdown is the game's own pull
+-- timer.
 function Wheel.QuickAdds()
-	return {
-		{ name = L["Ready check"], extra = "/readycheck", icon = 23 },
-		{ name = L["Pull in 10"], extra = "/countdown 10", icon = 15 },
-		{ name = L["Pull in 5"], extra = "/countdown 5", icon = 15 },
-		{ name = L["Cancel pull timer"], extra = "/countdown 0", icon = 4 },
-	}
+	return Pack(QUICK)
 end
 
 -- A copy of ready-made callout i, to put on a wheel.
 function Wheel.QuickSlice(i)
 	local quick = Wheel.QuickAdds()[i]
-	return quick and CleanSlice({ name = quick.name, text = "", say = "none", extra = quick.extra, icon = quick.icon })
+	return quick and CleanSlice(quick)
 end
 
 -- ----------------------------------------------------------------- share codes
